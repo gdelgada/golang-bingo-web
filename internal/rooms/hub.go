@@ -145,6 +145,8 @@ func (h *Hub) handle(c *client, data []byte) {
 		} else {
 			c.sendError(errNotHost)
 		}
+	case ping:
+		c.send(reply{Type: pong})
 	default:
 		c.sendError(errInvalidMessage)
 	}

@@ -4,7 +4,12 @@ const ROOM_HASH = /^#room=([A-Z0-9]{6})$/i;
 
 const roomLink = {
 	create(origin, code) {
-		return `${origin}/#room=${code}`;
+		return `${origin}/${this.hash(code)}`;
+	},
+
+	/** Returns the hash that opens a room, for links and for reloading. */
+	hash(code) {
+		return `#room=${code}`;
 	},
 
 	/** Returns the room code of a link's hash, or null if it has none. */

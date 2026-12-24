@@ -1,8 +1,19 @@
 /* ==================== RESET & BASE ==================== */
+@font-face {
+	font-family: 'Outfit';
+	font-weight: 100 900;
+	font-display: swap;
+	src: url('fonts/outfit-latin-wght-normal.woff2') format('woff2');
+}
+
 * {
 	margin: 0;
 	padding: 0;
 	box-sizing: border-box;
+}
+
+[hidden] {
+	display: none !important;
 }
 
 :root {
@@ -90,7 +101,7 @@ body {
 
 /* Christmas theme background */
 body[data-theme='christmas'] {
-	background-image: url('christmas-bg.png');
+	background-image: url('christmas-bg.jpg');
 	background-size: 1000px 1000px;
 	background-repeat: repeat;
 	background-attachment: fixed;
@@ -110,7 +121,7 @@ body[data-theme='christmas']::before {
 
 /* Summer theme background */
 body[data-theme='summer'] {
-	background-image: url('summer-bg.png');
+	background-image: url('summer-bg.jpg');
 	background-size: 1000px 1000px;
 	background-repeat: repeat;
 	background-attachment: fixed;
@@ -221,6 +232,23 @@ body[data-theme='summer']::before {
 	color: var(--text-secondary);
 	font-weight: 300;
 	letter-spacing: 1px;
+}
+
+/* ==================== NOTICE ==================== */
+.notice {
+	position: sticky;
+	top: 0.5rem;
+	z-index: 10;
+	max-width: 700px;
+	margin: 0 auto 1rem;
+	padding: 0.9rem 1.2rem;
+	border: 2px solid #ffeb00;
+	border-radius: var(--border-radius);
+	background: #000000;
+	color: #ffeb00;
+	font-size: 1.1rem;
+	font-weight: 600;
+	text-align: center;
 }
 
 /* ==================== SETUP SCREEN ==================== */
@@ -556,6 +584,11 @@ select.input-field option {
 	border-radius: 8px;
 }
 
+#roomAddress {
+	color: var(--text-primary);
+	overflow-wrap: anywhere;
+}
+
 .room-qr p {
 	color: var(--text-secondary);
 	margin-bottom: 0.75rem;
@@ -611,10 +644,6 @@ select.input-field option {
 	display: block;
 	font-weight: 400;
 	color: var(--text-secondary);
-}
-
-.option-toggle small[hidden] {
-	display: none;
 }
 
 .option-toggle select {

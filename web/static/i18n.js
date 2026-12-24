@@ -10,6 +10,7 @@ const translations = {
 		selectMode: 'Select a game mode',
 		hostGame: 'Host Game',
 		joinGame: 'Join Game',
+		resumeGame: 'Continue Game',
 
 		// Join Screen
 		joinGameTitle: 'Join Game',
@@ -41,11 +42,29 @@ const translations = {
 		numberBoard: 'Number Board',
 		roomCode: 'Room Code',
 		shareCode: 'Share this code with players',
-		waitingForHost: 'Waiting for host...',
+
+		// Connection
+		offline: 'Connection lost. Reconnecting...',
+		hostAway:
+			'The host has lost the connection. The game will go on when they come back.',
+		roomClosed: 'The room has been closed',
+		openedElsewhere:
+			'This game is now open on another page. You can bring it back here.',
+		errorConnection: 'Could not connect to the server. Try again.',
+		errorOther: 'Something went wrong. Try again.',
+		error_INVALID_GAME: 'Choose between 10 and 200 balls',
+		error_SERVER_FULL: 'The server is full. Try again later.',
+		error_TOO_MANY_ROOMS:
+			'There are too many open rooms from your network. Try again later.',
+		error_TOO_MANY_ATTEMPTS:
+			'Too many wrong codes. Wait a minute and try again.',
+		error_ROOM_NOT_FOUND: 'There is no room with that code',
+		error_ROOM_FULL: 'The room is full',
 
 		// Game Screen - QR code
 		qrTitle: 'QR code to join',
 		qrHint: 'Scan it with the phone camera to join the room',
+		qrAddress: 'Or open this address:',
 		qrLocalOnly:
 			"To show the QR code, open this page with your computer's IP address (for example, http://192.168.1.X:8000) instead of localhost, and create the room again.",
 
@@ -79,6 +98,7 @@ const translations = {
 		selectMode: 'Selecciona un modo de juego',
 		hostGame: 'Crear Partida',
 		joinGame: 'Unirse a Partida',
+		resumeGame: 'Continuar Partida',
 
 		// Join Screen
 		joinGameTitle: 'Unirse a Partida',
@@ -110,11 +130,30 @@ const translations = {
 		numberBoard: 'Tablero de Números',
 		roomCode: 'Código de Sala',
 		shareCode: 'Comparte este código con los jugadores',
-		waitingForHost: 'Esperando al anfitrión...',
+
+		// Connection
+		offline: 'Sin conexión. Reconectando...',
+		hostAway:
+			'El anfitrión se ha desconectado. La partida seguirá cuando vuelva.',
+		roomClosed: 'La sala se ha cerrado',
+		openedElsewhere:
+			'Esta partida está abierta ahora en otra página. Puedes recuperarla aquí.',
+		errorConnection:
+			'No se ha podido conectar con el servidor. Inténtalo de nuevo.',
+		errorOther: 'Algo ha fallado. Inténtalo de nuevo.',
+		error_INVALID_GAME: 'Elige entre 10 y 200 bolas',
+		error_SERVER_FULL: 'El servidor está lleno. Inténtalo más tarde.',
+		error_TOO_MANY_ROOMS:
+			'Hay demasiadas salas abiertas desde tu red. Inténtalo más tarde.',
+		error_TOO_MANY_ATTEMPTS:
+			'Demasiados códigos incorrectos. Espera un minuto e inténtalo de nuevo.',
+		error_ROOM_NOT_FOUND: 'No hay ninguna sala con ese código',
+		error_ROOM_FULL: 'La sala está llena',
 
 		// Game Screen - QR code
 		qrTitle: 'Código QR para unirse',
 		qrHint: 'Escanéalo con la cámara del móvil para entrar en la sala',
+		qrAddress: 'O abre esta dirección:',
 		qrLocalOnly:
 			'Para mostrar el código QR, abre esta página con la IP de tu ordenador (por ejemplo, http://192.168.1.X:8000) en lugar de localhost y crea la sala de nuevo.',
 
@@ -221,4 +260,5 @@ const i18n = {
 // Export for use in other scripts
 if (typeof globalThis !== 'undefined') {
 	globalThis.i18n = i18n;
+	globalThis.translations = translations;
 }

@@ -2,7 +2,7 @@
 
 🎱 A bingo drum simulator for the browser, with shared rooms.
 
-This is the Go version of [deno-bingo-web](https://github.com/gdelgada/deno-bingo-web). The migration is in progress: until it is finished, use the original project.
+This is the Go version of [deno-bingo-web](https://github.com/gdelgada/deno-bingo-web). The game is complete, but there are no downloads or Docker images yet: for now, build it from the source.
 
 ## Development
 
@@ -12,7 +12,11 @@ You need [Go](https://go.dev/dl/) 1.27 or later.
 go run .              # Start the server at http://localhost:8000
 go test -race ./...   # Run the tests
 go build              # Build a single file with everything included
+
+node --test web/tests/*.test.mjs   # Test the web page (Node.js 22 or later)
 ```
+
+To see changes to the web page without building again, start the server with `PUBLIC_DIR=web/static go run .`
 
 [.env.example](.env.example) describes the settings.
 

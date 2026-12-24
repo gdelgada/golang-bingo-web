@@ -1,49 +1,23 @@
-// Must match ROOM_CODE_LENGTH in src/rooms.ts
+// Must match codeLength in internal/rooms/codes.go
 const ROOM_CODE_LENGTH = 6;
+// Must match statusReplaced in internal/rooms/client.go
+const REPLACED_BY_ANOTHER_PAGE = 4000;
+const HOST_ROOM_STORAGE_KEY = 'bingoHostRoom';
 
 // ==================== STATE MANAGEMENT ====================
-const gameState = {
+// The server owns the game. These are its last known values.
+const NO_GAME = {
 	drum: [],
 	lastBall: null,
-	drumSize: 90,
+	drumSize: 0,
 	isGameActive: false,
 	theme: 'default',
-	ws: null,
 	roomId: null,
 	isHost: false,
+	isOnline: false,
+	isHostAway: false,
 };
-
-// ==================== DRUM LOGIC (Mirroring drum.ts) ====================
-function createDrum(length) {
-	return new Array(length).fill(false);
-}
-
-function hitDrum(drum, index) {
-	const newDrum = [...drum];
-	newDrum[index] = true;
-	return newDrum;
-}
-
-function getFalsePositions(drum) {
-	const positions = [];
-	for (let i = 0; i < drum.length; i++) {
-		if (!drum[i]) {
-			positions.push(i);
-		}
-	}
-	return positions;
-}
-
-function getRandomIndex(array) {
-	// Use a CSPRNG so draws cannot be predicted from previous ones, and
-	// reject values past the last full multiple to avoid modulo bias.
-	const limit = Math.floor(2 ** 32 / array.length) * array.length;
-	const buffer = new Uint32Array(1);
-	do {
-		crypto.getRandomValues(buffer);
-	} while (buffer[0] >= limit);
-	return buffer[0] % array.length;
-}
+const gameState = { ...NO_GAME };
 
 // ==================== UI ELEMENTS ====================
 const elements = {
@@ -52,7 +26,10 @@ const elements = {
 	setupScreen: document.getElementById('setupScreen'),
 	gameScreen: document.getElementById('gameScreen'),
 
+	notice: document.getElementById('notice'),
+
 	// Buttons
+	resumeGameBtn: document.getElementById('resumeGameBtn'),
 	hostGameBtn: document.getElementById('hostGameBtn'),
 	joinGameMenuBtn: document.getElementById('joinGameMenuBtn'),
 	joinRoomBtn: document.getElementById('joinRoomBtn'),
@@ -62,6 +39,7 @@ const elements = {
 	nextBallBtn: document.getElementById('nextBallBtn'),
 	resetGameBtn: document.getElementById('resetGameBtn'),
 	newGameBtn: document.getElementById('newGameBtn'),
+	nextBallLabel: document.getElementById('nextBallLabel'),
 
 	// Inputs
 	languageSelects: document.querySelectorAll('.language-select'),
@@ -86,136 +64,231 @@ const elements = {
 	progressText: document.getElementById('progressText'),
 	gameOverOverlay: document.getElementById('gameOverOverlay'),
 	roomCodeDisplay: document.getElementById('roomCodeDisplay'),
+	resumeRoomCode: document.getElementById('resumeRoomCode'),
 	currentRoomCode: document.getElementById('currentRoomCode'),
 	roomQr: document.getElementById('roomQr'),
 	roomQrCode: document.getElementById('roomQrCode'),
 	roomQrHint: document.getElementById('roomQrHint'),
+	roomAddress: document.getElementById('roomAddress'),
 	roomQrLocalOnly: document.getElementById('roomQrLocalOnly'),
 	controls: document.querySelector('.controls'),
 };
 
-// ==================== WEBSOCKET LOGIC ====================
-function connectWebSocket() {
-	gameOptions.unlockSpeech();
-
-	const protocol = globalThis.location.protocol === 'https:' ? 'wss:' : 'ws:';
-	const url = `${protocol}//${globalThis.location.host}`;
-
-	gameState.ws = new WebSocket(url);
-
-	gameState.ws.onopen = () => {
-		console.log('Connected to WebSocket');
-		if (gameState.isHost) {
-			gameState.ws.send(JSON.stringify({ type: 'CREATE_ROOM' }));
-		} else {
-			const code = elements.roomCodeInput.value.toUpperCase();
-			gameState.ws.send(
-				JSON.stringify({ type: 'JOIN_ROOM', roomId: code }),
-			);
-		}
-	};
-
-	gameState.ws.onmessage = (event) => {
-		const data = JSON.parse(event.data);
-		handleWebSocketMessage(data);
-	};
-
-	gameState.ws.onclose = () => {
-		console.log('Disconnected from WebSocket');
-		// Handle reconnection or show error?
-	};
+// ==================== NOTICES ====================
+function showNotice(key) {
+	elements.notice.dataset.i18n = key; // So that it follows the language
+	elements.notice.textContent = i18n.t(key);
+	elements.notice.hidden = false;
 }
 
-function handleWebSocketMessage(data) {
+function hideNotice() {
+	elements.notice.hidden = true;
+}
+
+function showConnectionStatus() {
+	if (!gameState.isOnline) showNotice('offline');
+	else if (gameState.isHostAway) showNotice('hostAway');
+	else hideNotice();
+	elements.nextBallBtn.disabled = !gameState.isOnline;
+}
+
+// ==================== CONNECTION ====================
+// First message of each connection: creates, joins or resumes a room
+let greeting = null;
+
+const connection = new Connection(
+	`${globalThis.location.origin.replace(/^http/, 'ws')}/ws`,
+	{ greet: () => greeting, onMessage: handleMessage, onLost: handleLost },
+);
+
+/** Must be called from a click, which is what lets phones speak. */
+function openRoom(message) {
+	gameOptions.unlockSpeech();
+	hideNotice();
+	greeting = message;
+	setEntering(true);
+	connection.connect();
+}
+
+function setEntering(isEntering) {
+	for (const name of ['startGameBtn', 'joinRoomBtn', 'resumeGameBtn']) {
+		elements[name].disabled = isEntering;
+	}
+}
+
+function handleLost(code) {
+	if (code === REPLACED_BY_ANOTHER_PAGE) {
+		leaveRoom('openedElsewhere');
+	} else if (gameState.roomId) {
+		waitForConnection();
+	} else {
+		setEntering(false);
+		showNotice('errorConnection');
+	}
+}
+
+function waitForConnection() {
+	stopRolling();
+	gameState.isOnline = false;
+	showConnectionStatus();
+	connection.retry();
+}
+
+function handleMessage(data) {
 	switch (data.type) {
 		case 'ROOM_CREATED':
-			gameState.roomId = data.roomId;
-			updateRoomCodeDisplay();
-			showRoomQr();
-			// The server keeps this state and sends it to players who join
-			broadcastGameState();
+			saveHostRoom(data);
+			enterRoom(data, true);
+			break;
+		case 'ROOM_RESUMED':
+			enterRoom(data, true);
 			break;
 		case 'JOINED_ROOM':
-			gameState.roomId = data.roomId;
-			enterSpectatorMode();
+			enterRoom(data, false);
 			break;
 		case 'GAME_UPDATE':
-			updateGameStateFromHost(data.payload);
+			updateGame(data.state, true);
 			break;
-		case 'HOST_DISCONNECTED':
-			alert('Host disconnected');
-			leaveRoom();
+		case 'HOST_AWAY':
+		case 'HOST_BACK':
+			gameState.isHostAway = data.type === 'HOST_AWAY';
+			showConnectionStatus();
+			break;
+		case 'ROOM_CLOSED':
+			forgetHostRoom(gameState.roomId);
+			leaveRoom('roomClosed');
 			break;
 		case 'ERROR':
-			alert(data.message);
-			gameState.ws.close();
+			handleError(data.code);
 			break;
 	}
 }
 
-function broadcastGameState() {
-	if (
-		gameState.ws && gameState.ws.readyState === WebSocket.OPEN &&
-		gameState.isHost
-	) {
-		gameState.ws.send(JSON.stringify({
-			type: 'GAME_UPDATE',
-			payload: {
-				drum: gameState.drum,
-				lastBall: gameState.lastBall,
-				drumSize: gameState.drumSize,
-				isGameActive: gameState.isGameActive,
-				theme: gameState.theme,
-			},
-		}));
+function handleError(code) {
+	if (gameState.isOnline) {
+		stopRolling(); // The server refused to draw
+		return;
+	}
+	if (code === 'ROOM_NOT_FOUND' && greeting.type === 'RESUME_ROOM') {
+		forgetHostRoom(greeting.roomId);
+	}
+	if (!gameState.roomId) {
+		connection.close();
+		setEntering(false);
+		showResumeButton();
+		const key = `error_${code}`;
+		showNotice(i18n.t(key) === key ? 'errorOther' : key);
+	} else if (code === 'ROOM_NOT_FOUND') {
+		leaveRoom('roomClosed'); // It ended while this page was offline
+	} else {
+		waitForConnection();
 	}
 }
 
-function updateGameStateFromHost(payload) {
-	// The first state after joining is not a new ball
-	const isNewBall = gameState.drum.length > 0 &&
-		payload.lastBall !== null && payload.lastBall !== gameState.lastBall;
-
-	gameState.drum = payload.drum;
-	gameState.lastBall = payload.lastBall;
-	gameState.drumSize = payload.drumSize;
-	gameState.isGameActive = payload.isGameActive;
-
-	// If theme changed, update it
-	if (gameState.theme !== payload.theme) {
-		gameState.theme = payload.theme;
-		document.body.setAttribute('data-theme', payload.theme);
+/** Handles both entering a room and coming back after losing connection. */
+function enterRoom(data, isHost) {
+	const { roomId, hostToken, hostAway = false, publicUrl, state } = data;
+	const isReconnection = gameState.roomId !== null;
+	Object.assign(gameState, {
+		roomId,
+		isHost,
+		isOnline: true,
+		isHostAway: hostAway,
+	});
+	connection.resetRetries();
+	// From now on, connecting again must not create another room
+	if (greeting.type === 'CREATE_ROOM') {
+		greeting = { type: 'RESUME_ROOM', roomId, hostToken };
 	}
 
+	if (!isReconnection) {
+		setEntering(false);
+		elements.controls.style.display = isHost ? 'flex' : 'none';
+		showScreen('gameScreen');
+		updateRoomCodeDisplay();
+		if (isHost) showRoomQr(publicUrl || globalThis.location.origin);
+		// Lets players come back after reloading the page
+		else history.replaceState(null, '', roomLink.hash(roomId));
+	}
+	// Announce the last ball if it came out while this page was offline
+	updateGame(state, isReconnection);
+	if (!isReconnection) showBigNumber();
+	showConnectionStatus();
+}
+
+function updateGame(state, canAnnounce) {
+	const isNewBall = canAnnounce && state.lastBall !== null &&
+		state.lastBall !== gameState.lastBall;
+
+	stopRolling();
+	Object.assign(gameState, state);
+	document.body.setAttribute('data-theme', state.theme);
 	renderBoard();
 	updateStats();
-	if (isNewBall) gameOptions.announceBall(payload.lastBall);
+	if (isNewBall) gameOptions.announceBall(state.lastBall);
+	// Let everyone see the last ball before covering it
+	if (!state.isGameActive) setTimeout(gameOver, isNewBall ? 500 : 0);
+}
 
-	if (!payload.isGameActive && getFalsePositions(payload.drum).length === 0) {
-		gameOver();
-	}
+/** Goes back to the start, explaining why if it was not the user's choice. */
+function leaveRoom(noticeKey) {
+	connection.close();
+	stopRolling();
+	setEntering(false);
+	Object.assign(gameState, NO_GAME);
+	document.body.setAttribute('data-theme', gameState.theme);
+	elements.gameOverOverlay.style.display = 'none';
+	elements.roomQr.hidden = true;
+	history.replaceState(null, '', globalThis.location.pathname);
+	showResumeButton();
+	showScreen('welcomeScreen');
+	if (noticeKey) showNotice(noticeKey);
 }
 
 function updateRoomCodeDisplay() {
-	if (gameState.roomId) {
-		elements.roomCodeDisplay.style.display = 'block';
-		elements.currentRoomCode.textContent = gameState.roomId;
-	} else {
-		elements.roomCodeDisplay.style.display = 'none';
+	elements.roomCodeDisplay.style.display = 'block';
+	elements.currentRoomCode.textContent = gameState.roomId;
+}
+
+// ==================== HOST ROOM ====================
+// The host needs the token to continue the game after reloading the page
+function saveHostRoom({ roomId, hostToken }) {
+	localStorage.setItem(
+		HOST_ROOM_STORAGE_KEY,
+		JSON.stringify({ roomId, hostToken }),
+	);
+}
+
+function loadHostRoom() {
+	return JSON.parse(localStorage.getItem(HOST_ROOM_STORAGE_KEY));
+}
+
+function forgetHostRoom(roomId) {
+	// Another page may have saved a newer room
+	if (loadHostRoom()?.roomId === roomId) {
+		localStorage.removeItem(HOST_ROOM_STORAGE_KEY);
 	}
 }
 
+function showResumeButton() {
+	const room = loadHostRoom();
+	elements.resumeGameBtn.hidden = room === null;
+	elements.resumeRoomCode.textContent = room?.roomId ?? '';
+}
+
 // ==================== ROOM LINK & QR ====================
-function showRoomQr() {
-	const { origin, hostname } = globalThis.location;
-	const isLocalOnly = roomLink.isLocalOnly(hostname);
+function showRoomQr(address) {
+	const isLocalOnly = roomLink.isLocalOnly(new URL(address).hostname);
 	elements.roomQrCode.hidden = isLocalOnly;
 	elements.roomQrHint.hidden = isLocalOnly;
 	elements.roomQrLocalOnly.hidden = !isLocalOnly;
 	if (!isLocalOnly) {
-		const qr = roomLink.createQr(roomLink.create(origin, gameState.roomId));
+		const qr = roomLink.createQr(
+			roomLink.create(address, gameState.roomId),
+		);
 		qr.setAttribute('aria-labelledby', 'roomQrTitle');
 		elements.roomQrCode.replaceChildren(qr);
+		elements.roomAddress.textContent = address;
 	}
 	elements.roomQr.hidden = false;
 }
@@ -230,12 +303,6 @@ function openRoomLink() {
 	elements.roomCodeInput.value = code;
 	showScreen('joinScreen');
 	elements.joinRoomBtn.focus();
-}
-
-/** Goes back to the start, forgetting the room of the link. */
-function leaveRoom() {
-	history.replaceState(null, '', globalThis.location.pathname);
-	globalThis.location.reload();
 }
 
 // ==================== PARTICLE ANIMATION ====================
@@ -357,127 +424,78 @@ function showScreen(screenId) {
 	if (screenId === 'gameScreen') {
 		document.getElementById(screenId).style.display = 'block'; // Override flex
 	}
+	hideNotice();
 	// The previous screen may have been scrolled down
 	globalThis.scrollTo(0, 0);
 }
 
-function startGameHost() {
-	const drumSize = parseInt(elements.drumSizeInput.value, 10);
-	const selectedTheme = elements.gameThemeSelect.value; // Get theme from select
-
-	if (isNaN(drumSize) || drumSize < 10 || drumSize > 200) {
-		const errorMsg = i18n.currentLanguage === 'es'
-			? 'Por favor, ingresa un número válido entre 10 y 200'
-			: 'Please enter a valid number between 10 and 200';
-		alert(errorMsg);
+function createRoom() {
+	const drumSize = Number(elements.drumSizeInput.value);
+	if (!Number.isInteger(drumSize)) {
+		showNotice('error_INVALID_GAME');
 		return;
 	}
-
-	gameState.drumSize = drumSize;
-	gameState.theme = selectedTheme;
-	gameState.drum = createDrum(drumSize);
-	gameState.lastBall = null;
-	gameState.isGameActive = true;
-	gameState.isHost = true;
-
-	// Apply theme to body
-	document.body.setAttribute('data-theme', selectedTheme);
-
-	showScreen('gameScreen');
-	elements.controls.style.display = 'flex'; // Show controls
-
-	renderBoard();
-	updateStats();
-	showBigNumber();
-
-	connectWebSocket(); // Connect and create room
+	// The server checks the range
+	const theme = elements.gameThemeSelect.value;
+	openRoom({ type: 'CREATE_ROOM', drumSize, theme });
 }
 
-function enterSpectatorMode() {
-	gameState.isHost = false;
-	showScreen('gameScreen');
-	elements.controls.style.display = 'none'; // Hide controls
-	elements.roomCodeDisplay.style.display = 'none'; // Hide room code badge for spectator? Or show it?
-	// Let's show it so they can verify they are in the right room, or share it too
-	updateRoomCodeDisplay();
-
-	// Initial empty render until update arrives
-	renderBoard();
-	updateStats();
-	showBigNumber();
+function joinRoom() {
+	const code = elements.roomCodeInput.value.toUpperCase();
+	if (code.length !== ROOM_CODE_LENGTH) return;
+	openRoom({ type: 'JOIN_ROOM', roomId: code });
 }
 
+function resumeRoom() {
+	const room = loadHostRoom();
+	if (room) openRoom({ type: 'RESUME_ROOM', ...room });
+}
+
+let rollInterval = null;
+
+/** Rolls the drum for a second and asks the server for a ball. */
 function drawNextBall() {
-	if (!gameState.isGameActive) return;
+	if (!gameState.isGameActive || elements.nextBallBtn.disabled) return;
 
-	const falsePositions = getFalsePositions(gameState.drum);
-
-	if (falsePositions.length === 0) {
-		gameOver();
-		return;
-	}
-
-	// Disable button during animation
+	// Disable button until the ball arrives
 	elements.nextBallBtn.disabled = true;
-	const drawingText = i18n.t('drawNextBall');
-	elements.nextBallBtn.innerHTML =
-		`<span class="btn-icon">🎲</span> <span>${drawingText}...</span>`;
+	elements.nextBallLabel.textContent = `${i18n.t('drawNextBall')}...`;
 
-	// Simulate rolling animation
 	let rollCount = 0;
-	const rollInterval = setInterval(() => {
+	rollInterval = setInterval(() => {
 		const randomNum = Math.floor(Math.random() * gameState.drumSize) + 1;
 		// Big numbers changing this fast would flash across the screen
 		elements.latestBallNumber.textContent = gameOptions.isOn('bigNumber')
 			? '…'
 			: randomNum;
 		rollCount++;
-
-		if (rollCount >= 10) {
-			clearInterval(rollInterval);
-
-			// Draw the actual ball
-			const randomIndex = getRandomIndex(falsePositions);
-			const actualIndex = falsePositions[randomIndex];
-
-			gameState.drum = hitDrum(gameState.drum, actualIndex);
-			gameState.lastBall = actualIndex + 1;
-
-			// Update UI
-			renderBoard();
-			updateStats();
-			gameOptions.announceBall(gameState.lastBall);
-
-			// Broadcast update
-			broadcastGameState();
-
-			// Re-enable button
-			elements.nextBallBtn.disabled = false;
-			const drawText = i18n.t('drawNextBall');
-			elements.nextBallBtn.innerHTML =
-				`<span class="btn-icon">🎲</span> <span data-i18n="drawNextBall">${drawText}</span>`;
-
-			// Check if game is over
-			if (getFalsePositions(gameState.drum).length === 0) {
-				setTimeout(gameOver, 500);
-			}
-		}
+		if (rollCount === 10) connection.send({ type: 'DRAW_BALL' });
 	}, 100);
 }
 
-function gameOver() {
-	gameState.isGameActive = false;
-	elements.gameOverOverlay.style.display = 'flex';
-	triggerConfetti();
-	if (gameState.isHost) {
-		broadcastGameState();
-	}
+function stopRolling() {
+	if (rollInterval === null) return;
+	clearInterval(rollInterval);
+	rollInterval = null;
+	elements.nextBallBtn.disabled = !gameState.isOnline;
+	elements.nextBallLabel.textContent = i18n.t('drawNextBall');
+	updateStats(); // Shows the real last ball again
 }
 
-function resetGame() {
-	// Only Host can reset properly to NEW GAME setup
-	// But let's just reload for now, simpler
-	if (gameState.ws) gameState.ws.close();
+function gameOver() {
+	const isShown = elements.gameOverOverlay.style.display !== 'none';
+	// The user may have left the room in the meantime
+	if (gameState.roomId === null || gameState.isGameActive || isShown) return;
+	elements.gameOverOverlay.style.display = 'flex';
+	triggerConfetti();
+}
+
+/** The host closes the room for everyone; a player only leaves it. */
+function quitRoom() {
+	if (gameState.isHost) {
+		connection.send({ type: 'CLOSE_ROOM' });
+		forgetHostRoom(gameState.roomId);
+	}
 	leaveRoom();
 }
 
@@ -554,17 +572,13 @@ elements.backFromSetupBtn.addEventListener(
 );
 
 // Actions
-elements.startGameBtn.addEventListener('click', startGameHost);
-elements.joinRoomBtn.addEventListener('click', () => {
-	if (elements.roomCodeInput.value.length === ROOM_CODE_LENGTH) {
-		gameState.isHost = false;
-		connectWebSocket();
-	}
-});
+elements.resumeGameBtn.addEventListener('click', resumeRoom);
+elements.startGameBtn.addEventListener('click', createRoom);
+elements.joinRoomBtn.addEventListener('click', joinRoom);
 
 elements.nextBallBtn.addEventListener('click', drawNextBall);
-elements.resetGameBtn.addEventListener('click', resetGame);
-elements.newGameBtn.addEventListener('click', resetGame);
+elements.resetGameBtn.addEventListener('click', quitRoom);
+elements.newGameBtn.addEventListener('click', quitRoom);
 
 // Language change handler
 elements.languageSelects.forEach((select) => {
@@ -575,16 +589,10 @@ elements.languageSelects.forEach((select) => {
 
 // Allow Enter key to start/join
 elements.drumSizeInput.addEventListener('keypress', (e) => {
-	if (e.key === 'Enter') startGameHost();
+	if (e.key === 'Enter') createRoom();
 });
 elements.roomCodeInput.addEventListener('keypress', (e) => {
-	if (
-		e.key === 'Enter' &&
-		elements.roomCodeInput.value.length === ROOM_CODE_LENGTH
-	) {
-		gameState.isHost = false;
-		connectWebSocket();
-	}
+	if (e.key === 'Enter') joinRoom();
 });
 
 // Allow spacebar to draw next ball during game (HOST ONLY)
@@ -602,6 +610,12 @@ document.addEventListener('keydown', (e) => {
 	}
 });
 
+// Phones cut the connection while they sleep: notice it when they wake up
+document.addEventListener('visibilitychange', () => {
+	if (document.visibilityState === 'visible') connection.check();
+});
+globalThis.addEventListener('online', () => connection.check());
+
 // ==================== INITIALIZATION ====================
 // Initialize i18n system
 if (typeof i18n !== 'undefined') {
@@ -609,6 +623,7 @@ if (typeof i18n !== 'undefined') {
 }
 
 initOptions();
+showResumeButton();
 openRoomLink();
 globalThis.addEventListener('hashchange', openRoomLink);
 createParticles();

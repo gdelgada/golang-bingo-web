@@ -13,6 +13,7 @@ const (
 	resumeRoom = "RESUME_ROOM"
 	drawBall   = "DRAW_BALL"
 	closeRoom  = "CLOSE_ROOM"
+	ping       = "PING" // Browsers cannot send WebSocket pings
 )
 
 // Messages sent by the server.
@@ -25,6 +26,7 @@ const (
 	hostBack    = "HOST_BACK"
 	roomClosed  = "ROOM_CLOSED"
 	errorReply  = "ERROR"
+	pong        = "PONG"
 )
 
 // Codes of the ERROR message. The browser translates them.

@@ -104,7 +104,7 @@ func (s *Handler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	ctx, cancel := context.WithCancel(context.Background())
 	var workers sync.WaitGroup
 	workers.Go(func() { c.write(ctx, conn) })
-	workers.Go(func() { ping(ctx, conn) })
+	workers.Go(func() { keepAlive(ctx, conn) })
 	s.Hub.read(ctx, c, conn)
 	cancel()
 	workers.Wait()
@@ -173,8 +173,8 @@ func write(ctx context.Context, conn *websocket.Conn, data []byte) error {
 	return conn.Write(ctx, websocket.MessageText, data)
 }
 
-// ping detects dead connections and keeps proxies from closing idle ones.
-func ping(ctx context.Context, conn *websocket.Conn) {
+// keepAlive detects dead connections and keeps proxies from closing idle ones.
+func keepAlive(ctx context.Context, conn *websocket.Conn) {
 	ticker := time.NewTicker(pingInterval)
 	defer ticker.Stop()
 	for {
