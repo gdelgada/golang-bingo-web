@@ -35,9 +35,14 @@ El programa no está firmado, así que Windows puede avisar la primera vez: puls
 
   En Windows (PowerShell): `$env:PUBLIC_URL="http://192.168.1.50:8000"; .\bingo.exe`
 
-### Probar la versión en desarrollo
+### Probar una versión antes de publicarla
 
-Cada vez que llega código a `develop`, GitHub guarda los programas para Linux y Windows durante 90 días. Con tu sesión de GitHub iniciada, abre la última ejecución de [Publish](https://github.com/gdelgada/golang-bingo-web/actions/workflows/publish.yml) y descarga `bingo-binaries`.
+GitHub guarda durante 90 días los programas para Linux y Windows:
+
+- **De cada pull request**, con cada commit: `bingo-1.0.0-pr.3.4f94603` es la versión de prueba del commit `4f94603` del PR 3.
+- **De `develop`**, cuando le llega código: `bingo-1.0.0`.
+
+Inicia sesión en GitHub, abre la ejecución en [Build](https://github.com/gdelgada/golang-bingo-web/actions/workflows/build.yml) y descarga el archivo, al final de la página. Para saber qué versión estás usando: `bingo -version`.
 
 ## Docker
 

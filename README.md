@@ -78,9 +78,18 @@ docker compose up --build          # Build and run the Docker image
 | `internal/config` | Settings |
 | `web` | The web page: plain HTML, CSS and JavaScript |
 
-Create branches from `develop` and open pull requests to `develop`. Only `develop` is merged into `main`. To release a version, push a tag such as `v1.0.0` on a commit of `main`: the workflows test it, publish the image to Docker Hub and store the downloads in a GitHub release.
+### Versions and downloads
 
-When code reaches `develop`, the workflows also store the programs for Linux and Windows for 90 days: open the last run of [Publish](https://github.com/gdelgada/golang-bingo-web/actions/workflows/publish.yml) and download `bingo-binaries`. The commits of a pull request are only tested. Nothing is deployed automatically.
+Create branches from `develop` and open pull requests to `develop`. Only `develop` is merged into `main`. The [VERSION](VERSION) file holds the version being worked on: change it after each release.
+
+| When | Programs for Linux and Windows | Docker image |
+| --- | --- | --- |
+| Each commit of a pull request, such as 4f94603 of #3 | `1.0.0-pr.3.4f94603`, for 90 days | |
+| Code reaches `develop` | `1.0.0`, for 90 days | `develop` |
+| Code reaches `main` | | `main`, `latest` |
+| Tag `v1.0.0` on a commit of `main` | `1.0.0`, in a GitHub release that does not expire | `1.0.0`, `1.0` |
+
+Everything is tested first, and nothing is deployed automatically. To get the programs of a pull request or of `develop`, sign in to GitHub, open the run of [Build](https://github.com/gdelgada/golang-bingo-web/actions/workflows/build.yml) and download the artifact at the bottom. `bingo -version` tells which one you are running.
 
 Publishing the image needs the variable `DOCKERHUB_USERNAME` and the secret `DOCKERHUB_TOKEN` in the settings of the repository.
 

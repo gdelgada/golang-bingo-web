@@ -1,13 +1,15 @@
-# Runs when code reaches develop or main, never for the commits of a pull
-# request. It stores what it builds, without deploying it anywhere:
-#   - the programs for Linux and Windows, in GitHub (only for develop)
-#   - the Docker image, in Docker Hub
+# Tests the code and stores what it builds, without deploying it anywhere:
+#   - The programs for Linux and Windows, in GitHub, with the version of the
+#     VERSION file: 1.0.0 when code reaches develop, and 1.0.0-pr.3.4f94603
+#     for the commit 4f94603 of pull request 3, to try it before merging.
+#   - The Docker image, in Docker Hub, when code reaches develop or main.
 #
-# The image needs, in the settings of the repository (Secrets and variables, Actions):
+# The image needs, in the settings of the repository (Secrets and variables,
+# Actions):
 #   - the variable DOCKERHUB_USERNAME
 #   - the secret DOCKERHUB_TOKEN, an access token that can read and write
 # Without the variable, there is no image.
-name: Publish
+name: Build
 
 on:
   workflow_dispatch:
@@ -17,12 +19,17 @@ on:
         required: false
   push:
     branches: [main, develop]
+  pull_request:
+    branches: [main, develop]
 
 permissions:
   contents: read
 
 # Publish in order, so that an older image never replaces a newer one
-concurrency: publish-${{ github.ref }}
+concurrency:
+  group: build-${{ github.ref }}
+  # In a pull request, only the last commit matters
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
   test:
@@ -30,7 +37,7 @@ jobs:
 
   binaries:
     needs: test
-    if: github.ref == 'refs/heads/develop'
+    if: github.event_name == 'pull_request' || github.ref == 'refs/heads/develop'
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
@@ -45,19 +52,26 @@ jobs:
           go-version-file: go.mod
 
       - name: Build the downloads
-        run: scripts/build-release.sh
+        id: build
+        env:
+          PR: ${{ github.event.pull_request.number }}
+          COMMIT: ${{ github.event.pull_request.head.sha }}
+        run: |
+          suffix=${PR:+-pr.$PR.${COMMIT:0:7}}
+          scripts/build-release.sh "$suffix"
+          echo "version=$(cat VERSION)$suffix" >> "$GITHUB_OUTPUT"
 
       - name: Store them in GitHub
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: bingo-binaries
+          name: bingo-${{ steps.build.outputs.version }}
           path: dist/
           if-no-files-found: error
           retention-days: 90 # The most that GitHub allows
 
   image:
     needs: test
-    if: vars.DOCKERHUB_USERNAME != ''
+    if: github.event_name != 'pull_request' && vars.DOCKERHUB_USERNAME != ''
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:

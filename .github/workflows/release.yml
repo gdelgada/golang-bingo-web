@@ -18,8 +18,12 @@ jobs:
           persist-credentials: false
           fetch-depth: 0
 
-      - name: Check that the version is in main
+      - name: Check that the version is the one in the code, and is in main
         run: |
+          if [ "$GITHUB_REF_NAME" != "v$(cat VERSION)" ]; then
+            echo "::error::The VERSION file says $(cat VERSION)"
+            exit 1
+          fi
           if ! git merge-base --is-ancestor "$GITHUB_SHA" origin/main; then
             echo "::error::Only commits of main can be released"
             exit 1
@@ -27,7 +31,7 @@ jobs:
 
   image: # Runs the tests first
     needs: check
-    uses: ./.github/workflows/publish.yml
+    uses: ./.github/workflows/build.yml
     secrets:
       DOCKERHUB_TOKEN: ${{ secrets.DOCKERHUB_TOKEN }}
 

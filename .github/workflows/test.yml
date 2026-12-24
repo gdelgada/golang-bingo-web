@@ -2,9 +2,7 @@ name: Test
 
 on:
   workflow_dispatch:
-  workflow_call: # publish.yml runs it for main, develop and releases
-  pull_request:
-    branches: [main, develop]
+  workflow_call: # build.yml runs it before building anything
 
 permissions:
   contents: read

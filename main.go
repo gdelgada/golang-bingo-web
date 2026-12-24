@@ -3,6 +3,7 @@ package main
 
 import (
 	"context"
+	_ "embed"
 	"errors"
 	"flag"
 	"fmt"
@@ -13,6 +14,7 @@ import (
 	"os"
 	"os/signal"
 	"strconv"
+	"strings"
 	"syscall"
 	"time"
 
@@ -22,11 +24,27 @@ import (
 	"github.com/gdelgada/golang-bingo-web/web"
 )
 
+//go:embed VERSION
+var versionFile string
+
+// versionSuffix marks the programs built to try a pull request, such as
+// "-pr.3.4f94603". It is set when building.
+var versionSuffix string
+
+func version() string {
+	return strings.TrimSpace(versionFile) + versionSuffix
+}
+
 const shutdownTimeout = 8 * time.Second // Docker waits 10 before killing
 
 func main() {
 	healthcheck := flag.Bool("healthcheck", false, "check that the server is running and exit")
+	showVersion := flag.Bool("version", false, "print the version and exit")
 	flag.Parse()
+	if *showVersion {
+		fmt.Println(version())
+		return
+	}
 
 	if err := run(*healthcheck); err != nil {
 		log.Fatalf("❌ %v", err)
@@ -91,7 +109,7 @@ func run(healthcheck bool) error {
 
 func greet(cfg config.Config, files fs.FS) {
 	port := strconv.Itoa(cfg.Port)
-	log.Print("🎱 Bingo Master")
+	log.Printf("🎱 Bingo Master %s", version())
 	log.Printf("🌐 On this computer: http://localhost:%s", port)
 	if cfg.PublicURL != "" {
 		log.Printf("📱 For the players: %s", cfg.PublicURL)
