@@ -15,6 +15,9 @@ const translations = {
 		// Join Screen
 		joinGameTitle: 'Join Game',
 		roomCodeLabel: 'Room Code',
+		playerNameLabel: 'Name or alias (optional)',
+		playerNameHint: 'Only the host will see it',
+		anonymous: 'Anonymous',
 		joinBtn: 'Join',
 		back: 'Back',
 
@@ -68,6 +71,11 @@ const translations = {
 		qrLocalOnly:
 			"To show the QR code, open this page with your computer's IP address (for example, http://192.168.1.X:8000) instead of localhost, and create the room again.",
 
+		// Game Screen - Players
+		playersTitle: 'Connected players',
+		noPlayers: 'Nobody has joined yet',
+		playerOffline: 'offline',
+
 		// Game Screen - Options
 		optionsTitle: 'Options on this device',
 		optionVoice: 'Read number aloud',
@@ -111,6 +119,9 @@ const translations = {
 		// Join Screen
 		joinGameTitle: 'Unirse a Partida',
 		roomCodeLabel: 'Código de Sala',
+		playerNameLabel: 'Nombre o alias (opcional)',
+		playerNameHint: 'Solo lo verá el anfitrión',
+		anonymous: 'Anónimo',
 		joinBtn: 'Unirse',
 		back: 'Volver',
 
@@ -164,6 +175,11 @@ const translations = {
 		qrAddress: 'O abre esta dirección:',
 		qrLocalOnly:
 			'Para mostrar el código QR, abre esta página con la IP de tu ordenador (por ejemplo, http://192.168.1.X:8000) en lugar de localhost y crea la sala de nuevo.',
+
+		// Game Screen - Players
+		playersTitle: 'Jugadores conectados',
+		noPlayers: 'Todavía no ha entrado nadie',
+		playerOffline: 'sin conexión',
 
 		// Game Screen - Options
 		optionsTitle: 'Opciones de este dispositivo',

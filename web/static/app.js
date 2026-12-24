@@ -4,6 +4,8 @@ const ROOM_CODE_LENGTH = 6;
 const REPLACED_BY_ANOTHER_PAGE = 4000;
 const HOST_ROOM_STORAGE_KEY = 'bingoHostRoom';
 const AUTO_SECONDS_STORAGE_KEY = 'bingoAutoSeconds';
+const PLAYER_NAME_STORAGE_KEY = 'bingoPlayerName';
+const PLAYER_ID_STORAGE_KEY = 'bingoPlayerId';
 
 // ==================== STATE MANAGEMENT ====================
 // The server owns the game. These are its last known values.
@@ -53,6 +55,7 @@ const elements = {
 	gameThemeSelect: document.getElementById('gameTheme'),
 	drumSizeInput: document.getElementById('drumSize'),
 	roomCodeInput: document.getElementById('roomCodeInput'),
+	playerNameInput: document.getElementById('playerName'),
 	autoDraw: document.getElementById('autoDraw'),
 	autoSecondsInput: document.getElementById('autoSeconds'),
 	optionsPanel: document.getElementById('gameOptions'),
@@ -80,6 +83,10 @@ const elements = {
 	roomQrCode: document.getElementById('roomQrCode'),
 	roomQrHint: document.getElementById('roomQrHint'),
 	roomAddress: document.getElementById('roomAddress'),
+	playersPanel: document.getElementById('playersPanel'),
+	playersOnline: document.getElementById('playersOnline'),
+	playersList: document.getElementById('playersList'),
+	noPlayers: document.getElementById('noPlayers'),
 	roomQrLocalOnly: document.getElementById('roomQrLocalOnly'),
 	controls: document.querySelector('.controls'),
 };
@@ -165,6 +172,9 @@ function handleMessage(data) {
 			gameState.autoSeconds = data.seconds ?? 0;
 			restartCountdown();
 			break;
+		case 'PLAYERS':
+			renderPlayers(data.players ?? []);
+			break;
 		case 'HOST_AWAY':
 		case 'HOST_BACK':
 			gameState.isHostAway = data.type === 'HOST_AWAY';
@@ -226,6 +236,8 @@ function enterRoom(data, isHost) {
 		elements.waitForGame.hidden = isHost;
 		showScreen('gameScreen');
 		updateRoomCodeDisplay();
+		renderPlayers([]);
+		elements.playersPanel.hidden = !isHost;
 		if (isHost) showRoomQr(publicUrl || globalThis.location.origin);
 		// Lets players come back after reloading the page
 		else history.replaceState(null, '', roomLink.hash(roomId));
@@ -268,6 +280,7 @@ function leaveRoom(noticeKey) {
 	document.body.setAttribute('data-theme', gameState.theme);
 	elements.gameOverOverlay.style.display = 'none';
 	elements.roomQr.hidden = true;
+	elements.playersPanel.hidden = true;
 	history.replaceState(null, '', globalThis.location.pathname);
 	showResumeButton();
 	showScreen('welcomeScreen');
@@ -303,6 +316,36 @@ function showResumeButton() {
 	const room = loadHostRoom();
 	elements.resumeGameBtn.hidden = room === null;
 	elements.resumeRoomCode.textContent = room?.roomId ?? '';
+}
+
+// ==================== PLAYERS ====================
+function translatedText(key) {
+	const text = document.createElement('span');
+	text.dataset.i18n = key; // So that it follows the language
+	text.textContent = i18n.t(key);
+	return text;
+}
+
+/** Shows the host everyone who has joined, even if they are offline now. */
+function renderPlayers(players) {
+	const items = players.map(({ name, online }) => {
+		const item = document.createElement('li');
+		if (name) {
+			const text = document.createElement('bdi');
+			text.textContent = name;
+			item.append(text);
+		} else {
+			item.append(translatedText('anonymous'));
+		}
+		if (!online) {
+			item.className = 'is-offline';
+			item.append(' (', translatedText('playerOffline'), ')');
+		}
+		return item;
+	});
+	elements.playersList.replaceChildren(...items);
+	elements.playersOnline.textContent = players.filter((p) => p.online).length;
+	elements.noPlayers.hidden = players.length > 0;
 }
 
 // ==================== ROOM LINK & QR ====================
@@ -472,7 +515,26 @@ function createRoom() {
 function joinRoom() {
 	const code = elements.roomCodeInput.value.toUpperCase();
 	if (code.length !== ROOM_CODE_LENGTH) return;
-	openRoom({ type: 'JOIN_ROOM', roomId: code });
+	const name = elements.playerNameInput.value.trim();
+	localStorage.setItem(PLAYER_NAME_STORAGE_KEY, name);
+	openRoom({
+		type: 'JOIN_ROOM',
+		roomId: code,
+		name,
+		playerId: loadPlayerId(),
+	});
+}
+
+/** Lets the host see a player who comes back as the same one. */
+function loadPlayerId() {
+	let id = localStorage.getItem(PLAYER_ID_STORAGE_KEY);
+	if (!id) {
+		// Unlike randomUUID, this also works without HTTPS
+		const bytes = crypto.getRandomValues(new Uint8Array(16));
+		id = Array.from(bytes, (b) => b.toString(16).padStart(2, '0')).join('');
+		localStorage.setItem(PLAYER_ID_STORAGE_KEY, id);
+	}
+	return id;
 }
 
 function resumeRoom() {
@@ -681,9 +743,11 @@ elements.languageSelects.forEach((select) => {
 elements.drumSizeInput.addEventListener('keypress', (e) => {
 	if (e.key === 'Enter') createRoom();
 });
-elements.roomCodeInput.addEventListener('keypress', (e) => {
-	if (e.key === 'Enter') joinRoom();
-});
+for (const name of ['roomCodeInput', 'playerNameInput']) {
+	elements[name].addEventListener('keypress', (e) => {
+		if (e.key === 'Enter') joinRoom();
+	});
+}
 
 // Allow spacebar to draw next ball during game (HOST ONLY)
 document.addEventListener('keydown', (e) => {
@@ -696,6 +760,7 @@ document.addEventListener('keydown', (e) => {
 		!elements.resetGameBtn.contains(e.target) &&
 		!elements.closeRoomBtn.contains(e.target) &&
 		!elements.optionsPanel.contains(e.target) &&
+		!elements.playersPanel.contains(e.target) &&
 		!elements.roomQr.contains(e.target)
 	) {
 		e.preventDefault();
@@ -719,6 +784,8 @@ initOptions();
 elements.autoSecondsInput.value =
 	localStorage.getItem(AUTO_SECONDS_STORAGE_KEY) ??
 		elements.autoSecondsInput.value;
+elements.playerNameInput.value =
+	localStorage.getItem(PLAYER_NAME_STORAGE_KEY) ?? '';
 showResumeButton();
 openRoomLink();
 globalThis.addEventListener('hashchange', openRoomLink);

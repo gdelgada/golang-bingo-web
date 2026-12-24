@@ -25,6 +25,7 @@ const (
 	joinedRoom  = "JOINED_ROOM"
 	gameUpdate  = "GAME_UPDATE"
 	autoDraw    = "AUTO_DRAW"
+	playerList  = "PLAYERS" // Only for the host
 	hostAway    = "HOST_AWAY"
 	hostBack    = "HOST_BACK"
 	roomClosed  = "ROOM_CLOSED"
@@ -50,6 +51,8 @@ type request struct {
 	Type      string `json:"type"`
 	RoomID    string `json:"roomId"`
 	HostToken string `json:"hostToken"`
+	PlayerID  string `json:"playerId"`
+	Name      string `json:"name"`
 	DrumSize  int    `json:"drumSize"`
 	Theme     string `json:"theme"`
 	// Seconds between automatic draws, or 0 to stop them.
@@ -68,6 +71,7 @@ type reply struct {
 	// Seconds between automatic draws. Only the host needs it.
 	Seconds int         `json:"seconds,omitempty"`
 	State   *game.State `json:"state,omitempty"`
+	Players []guestInfo `json:"players,omitempty"`
 	Code    string      `json:"code,omitempty"`
 }
 
