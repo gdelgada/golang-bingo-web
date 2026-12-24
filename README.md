@@ -78,7 +78,9 @@ docker compose up --build          # Build and run the Docker image
 | `internal/config` | Settings |
 | `web` | The web page: plain HTML, CSS and JavaScript |
 
-Create branches from `develop` and open pull requests to `develop`. Only `develop` is merged into `main`. To release a version, push a tag such as `v1.0.0` on a commit of `main`: the workflows test it, publish the image to Docker Hub and store the downloads in a GitHub release. Nothing is deployed automatically.
+Create branches from `develop` and open pull requests to `develop`. Only `develop` is merged into `main`. To release a version, push a tag such as `v1.0.0` on a commit of `main`: the workflows test it, publish the image to Docker Hub and store the downloads in a GitHub release.
+
+When code reaches `develop`, the workflows also store the programs for Linux and Windows for 90 days: open the last run of [Publish](https://github.com/gdelgada/golang-bingo-web/actions/workflows/publish.yml) and download `bingo-binaries`. The commits of a pull request are only tested. Nothing is deployed automatically.
 
 Publishing the image needs the variable `DOCKERHUB_USERNAME` and the secret `DOCKERHUB_TOKEN` in the settings of the repository.
 

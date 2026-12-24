@@ -35,6 +35,10 @@ El programa no está firmado, así que Windows puede avisar la primera vez: puls
 
   En Windows (PowerShell): `$env:PUBLIC_URL="http://192.168.1.50:8000"; .\bingo.exe`
 
+### Probar la versión en desarrollo
+
+Cada vez que llega código a `develop`, GitHub guarda los programas para Linux y Windows durante 90 días. Con tu sesión de GitHub iniciada, abre la última ejecución de [Publish](https://github.com/gdelgada/golang-bingo-web/actions/workflows/publish.yml) y descarga `bingo-binaries`.
+
 ## Docker
 
 Copia el repositorio y crea un archivo `.env` junto a [`compose.yaml`](../compose.yaml):
@@ -62,7 +66,7 @@ Se actualiza con `docker compose pull && docker compose up -d`. Para fijar una v
 
 ### Publicar la imagen
 
-GitHub la publica con cada cambio en `main` y `develop`, y con cada versión, si pasan los tests. Solo la guarda en Docker Hub: no despliega nada. Para activarlo:
+GitHub la publica cuando llega código a `develop` o `main`, y con cada versión, si pasan los tests. Solo la guarda en Docker Hub: no despliega nada. Para activarlo:
 
 1. En Docker Hub, crea un token de acceso con permiso de lectura y escritura.
 2. En el repositorio de GitHub, abre **Settings → Secrets and variables → Actions**.

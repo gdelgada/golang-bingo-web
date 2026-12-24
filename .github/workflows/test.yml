@@ -2,7 +2,7 @@ name: Test
 
 on:
   workflow_dispatch:
-  workflow_call: # docker.yml runs it for main, develop and releases
+  workflow_call: # publish.yml runs it for main, develop and releases
   pull_request:
     branches: [main, develop]
 

@@ -27,7 +27,7 @@ jobs:
 
   image: # Runs the tests first
     needs: check
-    uses: ./.github/workflows/docker.yml
+    uses: ./.github/workflows/publish.yml
     secrets:
       DOCKERHUB_TOKEN: ${{ secrets.DOCKERHUB_TOKEN }}
 

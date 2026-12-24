@@ -1,10 +1,13 @@
-# Publishes the image to Docker Hub. It does not deploy it anywhere.
+# Runs when code reaches develop or main, never for the commits of a pull
+# request. It stores what it builds, without deploying it anywhere:
+#   - the programs for Linux and Windows, in GitHub (only for develop)
+#   - the Docker image, in Docker Hub
 #
-# It needs, in the settings of the repository (Secrets and variables, Actions):
+# The image needs, in the settings of the repository (Secrets and variables, Actions):
 #   - the variable DOCKERHUB_USERNAME
 #   - the secret DOCKERHUB_TOKEN, an access token that can read and write
-# Without the variable, it only runs the tests.
-name: Docker
+# Without the variable, there is no image.
+name: Publish
 
 on:
   workflow_dispatch:
@@ -19,13 +22,40 @@ permissions:
   contents: read
 
 # Publish in order, so that an older image never replaces a newer one
-concurrency: docker-${{ github.ref }}
+concurrency: publish-${{ github.ref }}
 
 jobs:
   test:
     uses: ./.github/workflows/test.yml
 
-  publish:
+  binaries:
+    needs: test
+    if: github.ref == 'refs/heads/develop'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Check out repository code
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Set up Go
+        uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: go.mod
+
+      - name: Build the downloads
+        run: scripts/build-release.sh
+
+      - name: Store them in GitHub
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: bingo-binaries
+          path: dist/
+          if-no-files-found: error
+          retention-days: 90 # The most that GitHub allows
+
+  image:
     needs: test
     if: vars.DOCKERHUB_USERNAME != ''
     runs-on: ubuntu-latest
