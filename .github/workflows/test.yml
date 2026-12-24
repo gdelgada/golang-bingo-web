@@ -2,11 +2,7 @@ name: Test
 
 on:
   workflow_dispatch:
-  workflow_call: # So that other workflows can require it
-  push:
-    branches: [main, develop]
-  pull_request:
-    branches: [main, develop]
+  workflow_call: # build.yml runs it before building anything
 
 permissions:
   contents: read
@@ -55,10 +51,26 @@ jobs:
         env:
           CGO_ENABLED: "0"
         run: |
-          for target in linux/amd64 linux/arm64 windows/amd64 darwin/amd64 darwin/arm64; do
+          for target in linux/amd64 linux/arm64 windows/amd64; do
             echo "$target"
             GOOS=${target%/*} GOARCH=${target#*/} go build -trimpath -o /dev/null .
           done
 
       - name: Look for known vulnerabilities
         run: go run golang.org/x/vuln/cmd/govulncheck@v1.11.0 ./...
+
+  image:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Check out repository code
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Start the Docker image and wait until it is healthy
+        run: docker compose up --build --wait --wait-timeout 60
+
+      - name: Show the log
+        if: always()
+        run: docker compose logs

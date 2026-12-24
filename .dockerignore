@@ -1,0 +1,11 @@
+# Only what the image needs
+*
+!go.mod
+!go.sum
+!main.go
+!VERSION
+!internal
+!web
+!LICENSE
+!THIRD_PARTY_LICENSES.txt
+web/tests

@@ -1,0 +1,29 @@
+# When code reaches develop, deletes the test programs of the pull requests
+# that are no longer open. Separate from build.yml because it can delete.
+name: Clean
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [develop]
+
+permissions: {}
+
+jobs:
+  clean:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      actions: write # To delete artifacts
+      pull-requests: read
+    steps:
+      - name: Check out repository code
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Delete the test programs of closed pull requests
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: scripts/clean-test-builds.sh
