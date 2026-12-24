@@ -414,6 +414,12 @@ select.input-field option {
 	transform: none;
 }
 
+/* Disabled, but the countdown must be easy to read */
+#nextBallBtn.is-counting {
+	opacity: 1;
+	background: var(--bg-card);
+}
+
 /* ==================== GAME SCREEN ==================== */
 .game-screen {
 	animation: fadeIn 0.6s ease-out;
@@ -813,6 +819,27 @@ select.input-field option {
 	flex: 1;
 	min-width: 200px;
 	justify-content: center;
+}
+
+.auto-draw {
+	display: flex;
+	flex: 1 1 100%;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: 0.75rem;
+	padding: 0.75rem 1rem;
+	border: 1px solid rgba(102, 126, 234, 0.3);
+	border-radius: var(--border-radius);
+	background: var(--bg-card);
+}
+
+.auto-draw label {
+	font-weight: 600;
+}
+
+.auto-draw .input-field {
+	width: 6rem;
+	padding: 0.6rem;
 }
 
 /* Game Over Overlay */

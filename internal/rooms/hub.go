@@ -6,7 +6,6 @@ import (
 	"crypto/rand"
 	"crypto/subtle"
 	"encoding/json"
-	"errors"
 	"sync"
 	"time"
 
@@ -38,6 +37,9 @@ type room struct {
 	host      *client // nil while the host is away
 	players   map[*client]struct{}
 	expiry    *time.Timer // Closes the room; set only while the host is away
+
+	autoDraw time.Duration // Time between automatic draws, or 0
+	nextDraw *time.Timer   // Set only while they are running
 }
 
 // NewHub returns a hub without rooms.
@@ -84,6 +86,7 @@ func (h *Hub) leave(c *client) {
 		return
 	}
 	r.host = nil
+	h.scheduleDraw(r)
 	r.toPlayers(reply{Type: hostAway})
 	h.expireLater(r)
 }
@@ -107,6 +110,7 @@ func (h *Hub) close(r *room) {
 		r.expiry.Stop()
 		r.expiry = nil
 	}
+	r.stopDraws()
 	message := reply{Type: roomClosed}
 	r.toPlayers(message)
 	for player := range r.players {
@@ -139,6 +143,8 @@ func (h *Hub) handle(c *client, data []byte) {
 		h.resume(c, req)
 	case drawBall:
 		h.draw(c)
+	case setAuto:
+		h.setAutoDraw(c, req)
 	case closeRoom:
 		if c.isHost() {
 			h.close(c.room)
@@ -233,7 +239,14 @@ func (h *Hub) resume(c *client, req request) {
 	r.host = c
 	c.room = r
 	state := r.game.State()
-	c.send(reply{Type: roomResumed, RoomID: r.id, PublicURL: c.publicURL, State: &state})
+	c.send(reply{
+		Type:      roomResumed,
+		RoomID:    r.id,
+		PublicURL: c.publicURL,
+		Seconds:   int(r.autoDraw / time.Second),
+		State:     &state,
+	})
+	h.scheduleDraw(r)
 }
 
 // find returns the room with a code, or reports the error to the client and
@@ -266,17 +279,63 @@ func (h *Hub) draw(c *client) {
 		c.sendError(errNotHost)
 		return
 	}
-	r := c.room
-	if _, err := r.game.Draw(); errors.Is(err, game.ErrFinished) {
+	if !c.room.game.State().IsGameActive {
 		c.sendError(errGameFinished)
 		return
-	} else if err != nil {
+	}
+	h.drawIn(c.room)
+}
+
+// drawIn draws a ball in a room whose game has not finished.
+func (h *Hub) drawIn(r *room) {
+	if _, err := r.game.Draw(); err != nil {
 		panic(err) // The random source of the system never fails
 	}
 	state := r.game.State()
 	message := reply{Type: gameUpdate, State: &state}
-	c.send(message)
+	r.host.send(message)
 	r.toPlayers(message)
+	h.scheduleDraw(r)
+}
+
+func (h *Hub) setAutoDraw(c *client, req request) {
+	if !c.isHost() {
+		c.sendError(errNotHost)
+		return
+	}
+	if req.Seconds != 0 && (req.Seconds < minAutoSeconds || req.Seconds > maxAutoSeconds) {
+		c.sendError(errInvalidMessage)
+		return
+	}
+	c.room.autoDraw = time.Duration(req.Seconds) * time.Second
+	c.send(reply{Type: autoDraw, Seconds: req.Seconds})
+	h.scheduleDraw(c.room)
+}
+
+// scheduleDraw starts the wait for the next automatic draw again. There is
+// none while the host is away, since nobody could stop it to check a card.
+func (h *Hub) scheduleDraw(r *room) {
+	r.stopDraws()
+	if r.autoDraw == 0 || r.host == nil || !r.game.State().IsGameActive {
+		return
+	}
+	var timer *time.Timer
+	timer = time.AfterFunc(r.autoDraw, func() {
+		h.mu.Lock()
+		defer h.mu.Unlock()
+		// It may have been stopped while this was waiting for the lock
+		if r.nextDraw == timer {
+			h.drawIn(r)
+		}
+	})
+	r.nextDraw = timer
+}
+
+func (r *room) stopDraws() {
+	if r.nextDraw != nil {
+		r.nextDraw.Stop()
+		r.nextDraw = nil
+	}
 }
 
 func (r *room) toPlayers(message reply) {

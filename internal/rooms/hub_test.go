@@ -138,7 +138,7 @@ func TestOnlyTheHostControlsTheRoom(t *testing.T) {
 	stranger := connect(t, h, "stranger")
 
 	for _, c := range []*client{player, stranger} {
-		for _, kind := range []string{drawBall, closeRoom} {
+		for _, kind := range []string{drawBall, setAuto, closeRoom} {
 			send(h, c, request{Type: kind})
 			expect(t, c, errorReply, errNotHost)
 		}
@@ -354,6 +354,130 @@ func TestRoomClosesWithoutItsHost(t *testing.T) {
 		send(h, player, request{Type: createRoom, DrumSize: 10, Theme: "default"})
 		expect(t, player, roomCreated, "") // Free to use another room
 	})
+}
+
+func TestAutomaticDraws(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		h := NewHub(DefaultLimits)
+		host, room := openRoom(t, h, "host")
+		player := joinAs(t, h, "player", room.RoomID)
+		wait := func(d time.Duration) {
+			time.Sleep(d)
+			synctest.Wait()
+		}
+
+		send(h, host, request{Type: setAuto, Seconds: 5})
+		if got := expect(t, host, autoDraw, "").Seconds; got != 5 {
+			t.Fatalf("interval of %d seconds, want 5", got)
+		}
+		wait(5*time.Second - time.Millisecond)
+		expectNothing(t, player)
+		wait(time.Millisecond)
+		first := *expect(t, player, gameUpdate, "").State.LastBall
+		if got := *expect(t, host, gameUpdate, "").State.LastBall; got != first {
+			t.Errorf("host got ball %d, player %d", got, first)
+		}
+		wait(5 * time.Second)
+		expect(t, host, gameUpdate, "")
+		expect(t, player, gameUpdate, "")
+
+		// A ball asked by the host starts the wait again
+		wait(4 * time.Second)
+		send(h, host, request{Type: drawBall})
+		expect(t, host, gameUpdate, "")
+		expect(t, player, gameUpdate, "")
+		wait(4 * time.Second)
+		expectNothing(t, player)
+
+		// So does another interval
+		send(h, host, request{Type: setAuto, Seconds: 20})
+		expect(t, host, autoDraw, "")
+		wait(19 * time.Second)
+		expectNothing(t, player)
+		wait(time.Second)
+		expect(t, host, gameUpdate, "")
+		expect(t, player, gameUpdate, "")
+
+		send(h, host, request{Type: setAuto})
+		expect(t, host, autoDraw, "")
+		wait(time.Hour)
+		expectNothing(t, host)
+		expectNothing(t, player)
+	})
+}
+
+func TestAutomaticDrawsWaitForTheHost(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		h := NewHub(DefaultLimits)
+		host, room := openRoom(t, h, "host")
+		player := joinAs(t, h, "player", room.RoomID)
+		send(h, host, request{Type: setAuto, Seconds: 10})
+		time.Sleep(9 * time.Second)
+		h.leave(host)
+		expect(t, player, hostAway, "")
+		time.Sleep(time.Minute)
+		synctest.Wait()
+		expectNothing(t, player)
+
+		back := connect(t, h, "host")
+		send(h, back, request{Type: resumeRoom, RoomID: room.RoomID, HostToken: room.HostToken})
+		if got := expect(t, back, roomResumed, "").Seconds; got != 10 {
+			t.Errorf("resumed with %d seconds, want 10", got)
+		}
+		expect(t, player, hostBack, "")
+		time.Sleep(10 * time.Second)
+		synctest.Wait()
+		expect(t, player, gameUpdate, "")
+
+		h.leave(back)
+		expect(t, player, hostAway, "")
+		time.Sleep(DefaultLimits.HostGrace)
+		synctest.Wait()
+		expect(t, player, roomClosed, "")
+		time.Sleep(time.Hour)
+		synctest.Wait()
+		expectNothing(t, player)
+	})
+}
+
+func TestAutomaticDrawsEndWithTheGame(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		h := NewHub(DefaultLimits)
+		host, _ := openRoom(t, h, "host") // 10 balls
+		send(h, host, request{Type: setAuto, Seconds: 3})
+		expect(t, host, autoDraw, "")
+		time.Sleep(time.Hour)
+		synctest.Wait()
+		for i := range 10 {
+			if got := expect(t, host, gameUpdate, "").State.IsGameActive; got != (i < 9) {
+				t.Fatalf("after ball %d the game is active: %v", i+1, got)
+			}
+		}
+		expectNothing(t, host)
+	})
+}
+
+func TestAutomaticDrawsStopWithTheRoom(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		h := NewHub(DefaultLimits)
+		host, room := openRoom(t, h, "host")
+		player := joinAs(t, h, "player", room.RoomID)
+		send(h, host, request{Type: setAuto, Seconds: 3})
+		send(h, host, request{Type: closeRoom})
+		expect(t, player, roomClosed, "")
+		time.Sleep(time.Hour)
+		synctest.Wait()
+		expectNothing(t, player)
+	})
+}
+
+func TestAutomaticDrawsNeedAValidInterval(t *testing.T) {
+	h := NewHub(DefaultLimits)
+	host, _ := openRoom(t, h, "host")
+	for _, seconds := range []int{-1, 1, minAutoSeconds - 1, maxAutoSeconds + 1, 1 << 40} {
+		send(h, host, request{Type: setAuto, Seconds: seconds})
+		expect(t, host, errorReply, errInvalidMessage)
+	}
 }
 
 func TestHostOpensAnotherPage(t *testing.T) {

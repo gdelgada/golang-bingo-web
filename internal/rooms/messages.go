@@ -12,6 +12,7 @@ const (
 	joinRoom   = "JOIN_ROOM"
 	resumeRoom = "RESUME_ROOM"
 	drawBall   = "DRAW_BALL"
+	setAuto    = "SET_AUTO_DRAW"
 	closeRoom  = "CLOSE_ROOM"
 	ping       = "PING" // Browsers cannot send WebSocket pings
 )
@@ -22,6 +23,7 @@ const (
 	roomResumed = "ROOM_RESUMED"
 	joinedRoom  = "JOINED_ROOM"
 	gameUpdate  = "GAME_UPDATE"
+	autoDraw    = "AUTO_DRAW"
 	hostAway    = "HOST_AWAY"
 	hostBack    = "HOST_BACK"
 	roomClosed  = "ROOM_CLOSED"
@@ -49,6 +51,8 @@ type request struct {
 	HostToken string `json:"hostToken"`
 	DrumSize  int    `json:"drumSize"`
 	Theme     string `json:"theme"`
+	// Seconds between automatic draws, or 0 to stop them.
+	Seconds int `json:"seconds"`
 }
 
 type reply struct {
@@ -58,10 +62,12 @@ type reply struct {
 	HostToken string `json:"hostToken,omitempty"`
 	// PublicURL is where players can open the page, if it is not where the
 	// host did. Only the host needs it, to show the QR code.
-	PublicURL string      `json:"publicUrl,omitempty"`
-	HostAway  bool        `json:"hostAway,omitempty"`
-	State     *game.State `json:"state,omitempty"`
-	Code      string      `json:"code,omitempty"`
+	PublicURL string `json:"publicUrl,omitempty"`
+	HostAway  bool   `json:"hostAway,omitempty"`
+	// Seconds between automatic draws. Only the host needs it.
+	Seconds int         `json:"seconds,omitempty"`
+	State   *game.State `json:"state,omitempty"`
+	Code    string      `json:"code,omitempty"`
 }
 
 func (r reply) encode() []byte {
