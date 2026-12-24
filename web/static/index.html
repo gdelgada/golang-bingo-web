@@ -3,10 +3,342 @@
 	<head>
 		<meta charset="UTF-8">
 		<meta name="viewport" content="width=device-width, initial-scale=1.0">
-		<title>Bingo Master</title>
+		<meta
+			name="description"
+			content="Bingo Master - A modern bingo drum simulator"
+		>
+		<title>Bingo Master - Drum Simulator</title>
+		<link rel="icon" type="image/svg+xml" href="favicon.svg">
+		<link rel="stylesheet" href="styles.css">
+		<link rel="preconnect" href="https://fonts.googleapis.com">
+		<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+		<link
+			href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;600;700;800&display=swap"
+			rel="stylesheet"
+		>
 	</head>
 	<body>
-		<h1>Bingo Master</h1>
-		<p>The server is running. The game page has not been moved here yet.</p>
+		<div class="particles" id="particles"></div>
+
+		<div class="container">
+			<!-- Header -->
+			<header class="header">
+				<h1 class="title">
+					<span class="title-icon">🎱</span>
+					<span data-i18n="title">BINGO MASTER</span>
+					<span class="title-icon">🎱</span>
+				</h1>
+				<p class="subtitle" data-i18n="subtitle">
+					Professional Drum Simulator
+				</p>
+			</header>
+
+			<!-- Welcome Screen -->
+			<div id="welcomeScreen" class="setup-screen">
+				<div class="setup-card">
+					<h2 data-i18n="welcomeTitle">Welcome</h2>
+					<p
+						class="subtitle"
+						style="margin-bottom: 2rem; opacity: 0.8"
+						data-i18n="selectMode"
+					>
+						Select a game mode
+					</p>
+
+					<div
+						class="mode-selection"
+						style="display: flex; flex-direction: column; gap: 1rem; width: 100%"
+					>
+						<button
+							id="hostGameBtn"
+							class="btn btn-primary btn-large"
+						>
+							<span class="btn-icon">👑</span>
+							<span data-i18n="hostGame">Host Game</span>
+						</button>
+						<button
+							id="joinGameMenuBtn"
+							class="btn btn-secondary btn-large"
+						>
+							<span class="btn-icon">📱</span>
+							<span data-i18n="joinGame">Join Game</span>
+						</button>
+					</div>
+				</div>
+			</div>
+
+			<!-- Join Screen -->
+			<div id="joinScreen" class="setup-screen" style="display: none">
+				<div class="setup-card">
+					<h2 data-i18n="joinGameTitle">Join Game</h2>
+					<div class="input-group">
+						<label for="roomCodeInput" data-i18n="roomCodeLabel"
+						>Room Code</label>
+						<input
+							type="text"
+							id="roomCodeInput"
+							class="input-field"
+							placeholder="ABCDEF"
+							maxlength="6"
+							style="text-transform: uppercase; letter-spacing: 5px; text-align: center; font-size: 2rem; font-weight: bold"
+						>
+					</div>
+					<button id="joinRoomBtn" class="btn btn-primary btn-large">
+						<span class="btn-icon">🚀</span>
+						<span data-i18n="joinBtn">Join</span>
+					</button>
+					<button
+						id="backToWelcomeBtn"
+						class="btn btn-text"
+						style="margin-top: 1rem"
+					>
+						<span data-i18n="back">Back</span>
+					</button>
+				</div>
+			</div>
+
+			<!-- Setup Screen -->
+			<div id="setupScreen" class="setup-screen" style="display: none">
+				<div class="setup-card">
+					<div
+						class="setup-header"
+						style="display: flex; align-items: center; justify-content: space-between; width: 100%; margin-bottom: 1rem"
+					>
+						<button
+							id="backFromSetupBtn"
+							class="btn-icon-only"
+							aria-label="Back"
+						>
+							←
+						</button>
+						<h2
+							data-i18n="setupTitle"
+							style="margin: 0; flex-grow: 1; text-align: center"
+						>
+							Setup New Game
+						</h2>
+						<div style="width: 40px"></div>
+						<!-- Spacer for alignment -->
+					</div>
+
+					<div class="input-group">
+						<label for="languageSelect" data-i18n="languageLabel"
+						>Language</label>
+						<select id="languageSelect"
+							class="input-field language-select">
+							<option value="en">🇬🇧 English</option>
+							<option value="es">🇪🇸 Español</option>
+						</select>
+					</div>
+					<div class="input-group">
+						<label for="gameTheme" data-i18n="gameThemeLabel"
+						>Game Theme</label>
+						<select id="gameTheme" class="input-field">
+							<option value="default" data-i18n="defaultTheme">
+								🎱 Default Theme
+							</option>
+							<option
+								value="christmas"
+								data-i18n="christmasTheme"
+							>
+								🎄 Christmas Theme
+							</option>
+							<option value="summer" data-i18n="summerTheme">
+								🏖️ Summer Theme
+							</option>
+						</select>
+						<small data-i18n="themeHint"
+						>Choose your favorite theme</small>
+					</div>
+					<div class="input-group">
+						<label for="drumSize" data-i18n="numberOfBallsLabel"
+						>Number of Balls</label>
+						<input
+							type="number"
+							id="drumSize"
+							value="90"
+							min="10"
+							max="200"
+							class="input-field"
+						>
+						<small data-i18n="ballsHint"
+						>Choose between 10 and 200 balls</small>
+					</div>
+					<button id="startGameBtn" class="btn btn-primary btn-large">
+						<span class="btn-icon">🎮</span>
+						<span data-i18n="startGame">Start Game</span>
+					</button>
+				</div>
+			</div>
+
+			<!-- Game Screen -->
+			<div id="gameScreen" class="game-screen" style="display: none">
+				<!-- Room Code Badge -->
+				<div
+					id="roomCodeDisplay"
+					class="room-code-badge"
+					style="display: none; background: rgba(255, 255, 255, 0.1); padding: 0.5rem 1rem; border-radius: 20px; text-align: center; margin-bottom: 1rem; font-size: 1.2rem; border: 1px solid rgba(255, 255, 255, 0.2)"
+				>
+					<span data-i18n="roomCode">Room Code</span>: <strong
+						id="currentRoomCode"
+						style="letter-spacing: 2px; color: var(--accent-color)"
+					>----</strong>
+					<div
+						style="font-size: 0.8rem; opacity: 0.7"
+						data-i18n="shareCode"
+					>
+						Share this code with players
+					</div>
+				</div>
+
+				<!-- QR code to join the room (host only) -->
+				<details id="roomQr" class="room-qr" open hidden>
+					<summary id="roomQrTitle" data-i18n="qrTitle">
+						QR code to join
+					</summary>
+					<div id="roomQrCode" class="room-qr-code"></div>
+					<p id="roomQrHint" data-i18n="qrHint">
+						Scan it with the phone camera
+					</p>
+					<p id="roomQrLocalOnly" data-i18n="qrLocalOnly" hidden>
+						Phones cannot open "localhost"
+					</p>
+				</details>
+
+				<!-- Options for this device (host and players) -->
+				<fieldset class="game-options" id="gameOptions">
+					<legend
+						data-i18n="optionsTitle">Options on this device</legend>
+					<div class="game-options-list">
+						<label class="option-toggle">
+							<input type="checkbox" id="voiceToggle">
+							<span aria-hidden="true">🔊</span>
+							<span>
+								<span
+									data-i18n="optionVoice">Read number aloud</span>
+								<small data-i18n="optionUnavailable" hidden>
+									Not available on this device
+								</small>
+							</span>
+						</label>
+						<label class="option-toggle">
+							<input type="checkbox" id="bigNumberToggle">
+							<span aria-hidden="true">🔍</span>
+							<span>
+								<span
+									data-i18n="optionBigNumber">Big number</span>
+								<small data-i18n="optionUnavailable" hidden>
+									Not available on this device
+								</small>
+							</span>
+						</label>
+						<label class="option-toggle">
+							<input type="checkbox" id="vibrationToggle">
+							<span aria-hidden="true">📳</span>
+							<span>
+								<span data-i18n="optionVibration">Vibrate</span>
+								<small data-i18n="optionUnavailable" hidden>
+									Not available on this device
+								</small>
+							</span>
+						</label>
+						<label class="option-toggle">
+							<span data-i18n="languageLabel">Language</span>
+							<select class="language-select">
+								<option value="en">🇬🇧 English</option>
+								<option value="es">🇪🇸 Español</option>
+							</select>
+						</label>
+					</div>
+				</fieldset>
+
+				<!-- Stats Bar -->
+				<div class="stats-bar">
+					<div class="stat-item">
+						<div class="stat-label" data-i18n="called">Called</div>
+						<div class="stat-value" id="calledCount">0</div>
+					</div>
+					<div class="stat-item">
+						<div class="stat-label" data-i18n="remaining">
+							Remaining
+						</div>
+						<div class="stat-value" id="remainingCount">90</div>
+					</div>
+					<div class="stat-item">
+						<div class="stat-label" data-i18n="total">Total</div>
+						<div class="stat-value" id="totalCount">90</div>
+					</div>
+				</div>
+
+				<!-- Latest Ball Display -->
+				<div class="latest-ball-container">
+					<div class="latest-ball-label" data-i18n="latestBall">
+						Latest Ball
+					</div>
+					<div class="latest-ball" id="latestBall">
+						<span id="latestBallNumber">--</span>
+					</div>
+					<div class="ball-animation-trail" id="ballTrail"></div>
+				</div>
+
+				<!-- Progress Bar -->
+				<div class="progress-container">
+					<div class="progress-bar">
+						<div
+							class="progress-fill"
+							id="progressFill"
+							style="width: 0%"
+						></div>
+					</div>
+					<div class="progress-text" id="progressText">0%</div>
+				</div>
+
+				<!-- Board -->
+				<div class="board-container">
+					<h3 class="board-title" data-i18n="numberBoard">
+						Number Board
+					</h3>
+					<div class="board" id="board"></div>
+				</div>
+
+				<!-- Controls -->
+				<div class="controls">
+					<button id="nextBallBtn" class="btn btn-primary btn-large">
+						<span class="btn-icon">🎲</span>
+						<span data-i18n="drawNextBall">Draw Next Ball</span>
+					</button>
+					<button id="resetGameBtn" class="btn btn-secondary">
+						<span class="btn-icon">🔄</span>
+						<span data-i18n="newGame">New Game</span>
+					</button>
+				</div>
+			</div>
+
+			<!-- Game Over Overlay -->
+			<div
+				id="gameOverOverlay"
+				class="game-over-overlay"
+				style="display: none"
+			>
+				<div class="game-over-card">
+					<h2 class="game-over-title" data-i18n="gameCompleted">
+						🎉 Game Completed! 🎉
+					</h2>
+					<p class="game-over-message" data-i18n="allBallsCalled">
+						All balls have been called
+					</p>
+					<button id="newGameBtn" class="btn btn-primary btn-large">
+						<span class="btn-icon">🎮</span>
+						<span data-i18n="playAgain">Play Again</span>
+					</button>
+				</div>
+			</div>
+		</div>
+
+		<script src="i18n.js"></script>
+		<script src="options.js"></script>
+		<script src="vendor/qrcode.js"></script>
+		<script src="room-link.js"></script>
+		<script src="app.js"></script>
 	</body>
 </html>
