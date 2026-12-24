@@ -1,0 +1,17 @@
+# Local configuration
+.env
+
+# Build output
+/bin/
+/golang-bingo-web
+*.exe
+
+# Go
+*.test
+*.out
+
+# Editors and operating systems
+.idea/
+.vscode/
+.DS_Store
+Thumbs.db
