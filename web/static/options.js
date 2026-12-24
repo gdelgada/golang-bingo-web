@@ -71,8 +71,8 @@ const gameOptions = {
 		if (this.isOn('voice')) this.speak(' ', 0);
 	},
 
-	announceBall(number) {
-		if (this.isOn('voice')) this.speak(String(number));
+	announce(text) {
+		if (this.isOn('voice')) this.speak(text);
 		if (this.isOn('vibration')) this.vibrate();
 	},
 

@@ -145,6 +145,8 @@ func (h *Hub) handle(c *client, data []byte) {
 		h.draw(c)
 	case setAuto:
 		h.setAutoDraw(c, req)
+	case newGame:
+		h.restart(c)
 	case closeRoom:
 		if c.isHost() {
 			h.close(c.room)
@@ -291,11 +293,23 @@ func (h *Hub) drawIn(r *room) {
 	if _, err := r.game.Draw(); err != nil {
 		panic(err) // The random source of the system never fails
 	}
-	state := r.game.State()
-	message := reply{Type: gameUpdate, State: &state}
-	r.host.send(message)
-	r.toPlayers(message)
+	r.toEveryone()
 	h.scheduleDraw(r)
+}
+
+// restart starts another game in the same room, with the same players.
+func (h *Hub) restart(c *client) {
+	if !c.isHost() {
+		c.sendError(errNotHost)
+		return
+	}
+	r := c.room
+	// Players need time to get their next cards
+	r.autoDraw = 0
+	r.stopDraws()
+	c.send(reply{Type: autoDraw})
+	r.game.Restart()
+	r.toEveryone()
 }
 
 func (h *Hub) setAutoDraw(c *client, req request) {
@@ -336,6 +350,14 @@ func (r *room) stopDraws() {
 		r.nextDraw.Stop()
 		r.nextDraw = nil
 	}
+}
+
+// toEveryone sends the game to the host, who must be connected, and players.
+func (r *room) toEveryone() {
+	state := r.game.State()
+	message := reply{Type: gameUpdate, State: &state}
+	r.host.send(message)
+	r.toPlayers(message)
 }
 
 func (r *room) toPlayers(message reply) {

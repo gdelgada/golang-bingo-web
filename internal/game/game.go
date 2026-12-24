@@ -47,6 +47,13 @@ func New(balls int, theme string) (*Game, error) {
 	return &Game{drum: make([]bool, balls), remaining: balls, theme: theme}, nil
 }
 
+// Restart puts all the balls back in the drum.
+func (g *Game) Restart() {
+	clear(g.drum)
+	g.remaining = len(g.drum)
+	g.lastBall = 0
+}
+
 // Draw calls a random ball among the remaining ones.
 func (g *Game) Draw() (int, error) {
 	if g.remaining == 0 {

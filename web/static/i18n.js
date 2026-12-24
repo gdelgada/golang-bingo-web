@@ -82,11 +82,15 @@ const translations = {
 		autoStart: 'Draw Automatically',
 		autoPause: 'Pause',
 		newGame: 'New Game',
+		closeRoom: 'Close Room',
+		newGameStarted: 'New game!',
 
 		// Game Over
 		gameCompleted: '🎉 Game Completed! 🎉',
 		allBallsCalled: 'All balls have been called',
 		playAgain: 'Play Again',
+		waitForGame: 'Wait here: the next game will appear on its own',
+		leaveRoom: 'Leave Room',
 
 		// Meta
 		metaDescription: 'Bingo Master - A modern bingo drum simulator',
@@ -175,11 +179,15 @@ const translations = {
 		autoStart: 'Sacar Automáticamente',
 		autoPause: 'Pausar',
 		newGame: 'Nueva Partida',
+		closeRoom: 'Cerrar Sala',
+		newGameStarted: '¡Nueva partida!',
 
 		// Game Over
 		gameCompleted: '🎉 ¡Partida Completada! 🎉',
 		allBallsCalled: 'Todas las bolas han sido cantadas',
 		playAgain: 'Jugar de Nuevo',
+		waitForGame: 'Espera aquí: la próxima partida aparecerá sola',
+		leaveRoom: 'Salir de la Sala',
 
 		// Meta
 		metaDescription:

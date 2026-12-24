@@ -13,6 +13,7 @@ const (
 	resumeRoom = "RESUME_ROOM"
 	drawBall   = "DRAW_BALL"
 	setAuto    = "SET_AUTO_DRAW"
+	newGame    = "NEW_GAME"
 	closeRoom  = "CLOSE_ROOM"
 	ping       = "PING" // Browsers cannot send WebSocket pings
 )
