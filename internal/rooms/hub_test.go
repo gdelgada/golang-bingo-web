@@ -195,6 +195,15 @@ func TestInvalidMessages(t *testing.T) {
 	}
 }
 
+func TestPing(t *testing.T) {
+	h := NewHub(DefaultLimits)
+	host, _ := openRoom(t, h, "host")
+	for _, c := range []*client{host, connect(t, h, "stranger")} {
+		send(h, c, request{Type: ping})
+		expect(t, c, pong, "")
+	}
+}
+
 func TestOneRoomPerConnection(t *testing.T) {
 	h := NewHub(DefaultLimits)
 	host, room := openRoom(t, h, "host")

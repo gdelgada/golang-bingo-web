@@ -1,6 +1,7 @@
 package server
 
 import (
+	"io/fs"
 	"net/http"
 	"net/http/httptest"
 	"os"
@@ -57,6 +58,23 @@ func TestPageHasSecurityHeaders(t *testing.T) {
 	}
 	if strings.Contains(csp, "http") {
 		t.Errorf("CSP allows other sites: %s", csp)
+	}
+}
+
+func TestEveryFileHasAContentType(t *testing.T) {
+	h := newTestHandler(t)
+	err := fs.WalkDir(web.Files(), ".", func(name string, entry fs.DirEntry, err error) error {
+		if err != nil || entry.IsDir() {
+			return err
+		}
+		w := get(h, "GET", "/"+name)
+		if w.Code != http.StatusOK || w.Header().Get("Content-Type") == "application/octet-stream" {
+			t.Errorf("%s: status %d, type %q", name, w.Code, w.Header().Get("Content-Type"))
+		}
+		return nil
+	})
+	if err != nil {
+		t.Fatal(err)
 	}
 }
 
