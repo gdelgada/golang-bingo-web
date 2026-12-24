@@ -91,6 +91,8 @@ Create branches from `develop` and open pull requests to `develop`. Only `develo
 
 Everything is tested first, and nothing is deployed automatically. To get the programs of a pull request or of `develop`, sign in to GitHub, open the run of [Build](https://github.com/gdelgada/golang-bingo-web/actions/workflows/build.yml) and download the artifact at the bottom. `bingo -version` tells which one you are running.
 
+When code reaches `develop`, the programs of the pull requests that are no longer open are deleted.
+
 Publishing the image needs the variable `DOCKERHUB_USERNAME` and the secret `DOCKERHUB_TOKEN` in the settings of the repository.
 
 ## License

@@ -39,7 +39,7 @@ El programa no está firmado, así que Windows puede avisar la primera vez: puls
 
 GitHub guarda durante 90 días los programas para Linux y Windows:
 
-- **De cada pull request**, con cada commit: `bingo-1.0.0-pr.3.4f94603` es la versión de prueba del commit `4f94603` del PR 3.
+- **De cada pull request**, con cada commit: `bingo-1.0.0-pr.3.4f94603` es la versión de prueba del commit `4f94603` del PR 3. Se borra cuando llega código a `develop` y el PR ya está cerrado.
 - **De `develop`**, cuando le llega código: `bingo-1.0.0`.
 
 Inicia sesión en GitHub, abre la ejecución en [Build](https://github.com/gdelgada/golang-bingo-web/actions/workflows/build.yml) y descarga el archivo, al final de la página. Para saber qué versión estás usando: `bingo -version`.
