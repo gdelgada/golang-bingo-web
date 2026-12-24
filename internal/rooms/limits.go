@@ -40,6 +40,13 @@ var DefaultLimits = Limits{
 
 const failedJoinWindow = time.Minute
 
+// Seconds between automatic draws. A shorter time would not let players hear
+// the number and look for it. They must match autoSeconds in index.html.
+const (
+	minAutoSeconds = 3
+	maxAutoSeconds = 120
+)
+
 // failedJoins counts the wrong codes sent from each address in a time window.
 type failedJoins map[string]*failedJoinCount
 

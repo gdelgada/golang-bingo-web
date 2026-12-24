@@ -30,11 +30,28 @@ test('every error of the server that players can see has a text', async () => {
 		'GAME_FINISHED',
 	];
 	const go = await read('../../internal/rooms/messages.go');
-	const codes = [...go.matchAll(/\berr[A-Z]\w+\s+= "(\w+)"/g)].map(([, c]) => c);
+	const codes = [...go.matchAll(/\berr[A-Z]\w+\s+= "(\w+)"/g)].map(([, c]) =>
+		c
+	);
 	assert.ok(codes.length > ignored.length);
 	for (const code of codes) {
 		if (ignored.includes(code)) continue;
 		assert.ok(`error_${code}` in translations.en, code);
+	}
+});
+
+test('the time between automatic draws matches the server', async () => {
+	const html = await read('../static/index.html');
+	const go = await read('../../internal/rooms/limits.go');
+	const input = html.match(/<input[^>]*id="autoSeconds"[^>]*>/)[0];
+	for (const limit of ['min', 'max']) {
+		const [, seconds] = go.match(
+			new RegExp(`${limit}AutoSeconds = (\\d+)`),
+		);
+		assert.match(input, new RegExp(`${limit}="${seconds}"`));
+		for (const { autoSeconds } of Object.values(translations)) {
+			assert.match(autoSeconds, new RegExp(`\\b${seconds}\\b`));
+		}
 	}
 });
 

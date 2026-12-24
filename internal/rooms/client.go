@@ -201,6 +201,7 @@ func (h *Hub) Shutdown(ctx context.Context) error {
 		c.close(websocket.StatusGoingAway, "Server is restarting")
 	}
 	for _, r := range h.rooms {
+		r.stopDraws()
 		if r.expiry != nil {
 			r.expiry.Stop()
 		}

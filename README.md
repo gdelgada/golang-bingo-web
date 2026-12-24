@@ -8,6 +8,7 @@ This is the Go version of [deno-bingo-web](https://github.com/gdelgada/deno-bing
 
 - **Shared rooms.** Players join with a six-character code or by scanning a QR code.
 - **Games survive problems.** The server keeps the game: the host can continue after reloading the page, and players reconnect by themselves.
+- **Automatic draws.** The host can have a ball drawn every few seconds, from 3 to 120, and pause at any time. It also pauses while the host is disconnected.
 - **Accessible.** The host and each player can turn these on for their own device:
   - read each number aloud, in Spanish (Spain) or English
   - show the last ball as a very large, high-contrast number

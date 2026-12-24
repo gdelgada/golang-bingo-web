@@ -3,6 +3,7 @@ const ROOM_CODE_LENGTH = 6;
 // Must match statusReplaced in internal/rooms/client.go
 const REPLACED_BY_ANOTHER_PAGE = 4000;
 const HOST_ROOM_STORAGE_KEY = 'bingoHostRoom';
+const AUTO_SECONDS_STORAGE_KEY = 'bingoAutoSeconds';
 
 // ==================== STATE MANAGEMENT ====================
 // The server owns the game. These are its last known values.
@@ -16,6 +17,7 @@ const NO_GAME = {
 	isHost: false,
 	isOnline: false,
 	isHostAway: false,
+	autoSeconds: 0, // Between automatic draws, or 0. Only the host knows it
 };
 const gameState = { ...NO_GAME };
 
@@ -40,12 +42,16 @@ const elements = {
 	resetGameBtn: document.getElementById('resetGameBtn'),
 	newGameBtn: document.getElementById('newGameBtn'),
 	nextBallLabel: document.getElementById('nextBallLabel'),
+	autoDrawBtn: document.getElementById('autoDrawBtn'),
+	autoDrawLabel: document.getElementById('autoDrawLabel'),
 
 	// Inputs
 	languageSelects: document.querySelectorAll('.language-select'),
 	gameThemeSelect: document.getElementById('gameTheme'),
 	drumSizeInput: document.getElementById('drumSize'),
 	roomCodeInput: document.getElementById('roomCodeInput'),
+	autoDraw: document.getElementById('autoDraw'),
+	autoSecondsInput: document.getElementById('autoSeconds'),
 	optionsPanel: document.getElementById('gameOptions'),
 	optionToggles: {
 		voice: document.getElementById('voiceToggle'),
@@ -89,7 +95,7 @@ function showConnectionStatus() {
 	if (!gameState.isOnline) showNotice('offline');
 	else if (gameState.isHostAway) showNotice('hostAway');
 	else hideNotice();
-	elements.nextBallBtn.disabled = !gameState.isOnline;
+	updateDrawButtons();
 }
 
 // ==================== CONNECTION ====================
@@ -149,6 +155,11 @@ function handleMessage(data) {
 		case 'GAME_UPDATE':
 			updateGame(data.state, true);
 			break;
+		case 'AUTO_DRAW':
+			stopRolling(); // The server decides when to draw from now on
+			gameState.autoSeconds = data.seconds ?? 0;
+			restartCountdown();
+			break;
 		case 'HOST_AWAY':
 		case 'HOST_BACK':
 			gameState.isHostAway = data.type === 'HOST_AWAY';
@@ -194,7 +205,9 @@ function enterRoom(data, isHost) {
 		isHost,
 		isOnline: true,
 		isHostAway: hostAway,
+		autoSeconds: data.seconds ?? 0,
 	});
+	if (data.seconds) elements.autoSecondsInput.value = data.seconds;
 	connection.resetRetries();
 	// From now on, connecting again must not create another room
 	if (greeting.type === 'CREATE_ROOM') {
@@ -225,6 +238,7 @@ function updateGame(state, canAnnounce) {
 	document.body.setAttribute('data-theme', state.theme);
 	renderBoard();
 	updateStats();
+	restartCountdown();
 	if (isNewBall) gameOptions.announceBall(state.lastBall);
 	// Let everyone see the last ball before covering it
 	if (!state.isGameActive) setTimeout(gameOver, isNewBall ? 500 : 0);
@@ -236,6 +250,7 @@ function leaveRoom(noticeKey) {
 	stopRolling();
 	setEntering(false);
 	Object.assign(gameState, NO_GAME);
+	restartCountdown();
 	document.body.setAttribute('data-theme', gameState.theme);
 	elements.gameOverOverlay.style.display = 'none';
 	elements.roomQr.hidden = true;
@@ -457,10 +472,6 @@ let rollInterval = null;
 function drawNextBall() {
 	if (!gameState.isGameActive || elements.nextBallBtn.disabled) return;
 
-	// Disable button until the ball arrives
-	elements.nextBallBtn.disabled = true;
-	elements.nextBallLabel.textContent = `${i18n.t('drawNextBall')}...`;
-
 	let rollCount = 0;
 	rollInterval = setInterval(() => {
 		const randomNum = Math.floor(Math.random() * gameState.drumSize) + 1;
@@ -471,15 +482,66 @@ function drawNextBall() {
 		rollCount++;
 		if (rollCount === 10) connection.send({ type: 'DRAW_BALL' });
 	}, 100);
+	updateDrawButtons();
 }
 
 function stopRolling() {
 	if (rollInterval === null) return;
 	clearInterval(rollInterval);
 	rollInterval = null;
-	elements.nextBallBtn.disabled = !gameState.isOnline;
-	elements.nextBallLabel.textContent = i18n.t('drawNextBall');
+	updateDrawButtons();
 	updateStats(); // Shows the real last ball again
+}
+
+// ==================== AUTOMATIC DRAWS ====================
+// The server draws the balls. This only shows how long is left.
+let nextDrawAt = 0;
+let countdownInterval = null;
+
+function restartCountdown() {
+	clearInterval(countdownInterval);
+	nextDrawAt = performance.now() + gameState.autoSeconds * 1000;
+	if (gameState.autoSeconds > 0 && gameState.isGameActive) {
+		countdownInterval = setInterval(updateDrawButtons, 250);
+	}
+	updateDrawButtons();
+}
+
+function updateDrawButtons() {
+	const { autoSeconds, isGameActive, isOnline } = gameState;
+	const isRolling = rollInterval !== null;
+	const isAutomatic = autoSeconds > 0 && isGameActive && isOnline;
+
+	elements.nextBallBtn.disabled = !isOnline || isRolling || isAutomatic;
+	let label = i18n.t('drawNextBall');
+	if (isRolling) {
+		label += '...';
+	} else if (isAutomatic) {
+		const left = Math.ceil((nextDrawAt - performance.now()) / 1000);
+		label = i18n.t('nextBallIn').replace('{seconds}', Math.max(left, 0));
+	}
+	elements.nextBallLabel.textContent = label;
+	elements.nextBallBtn.classList.toggle('is-counting', isAutomatic);
+
+	const autoKey = autoSeconds > 0 ? 'autoPause' : 'autoStart';
+	elements.autoDrawLabel.dataset.i18n = autoKey; // To follow the language
+	elements.autoDrawLabel.textContent = i18n.t(autoKey);
+	elements.autoDrawBtn.disabled = !isOnline;
+}
+
+function toggleAutoDraw() {
+	if (gameState.autoSeconds > 0) {
+		connection.send({ type: 'SET_AUTO_DRAW', seconds: 0 });
+	} else {
+		startAutoDraw();
+	}
+}
+
+function startAutoDraw() {
+	const input = elements.autoSecondsInput;
+	if (!input.reportValidity()) return;
+	localStorage.setItem(AUTO_SECONDS_STORAGE_KEY, input.value);
+	connection.send({ type: 'SET_AUTO_DRAW', seconds: input.valueAsNumber });
 }
 
 function gameOver() {
@@ -577,6 +639,10 @@ elements.startGameBtn.addEventListener('click', createRoom);
 elements.joinRoomBtn.addEventListener('click', joinRoom);
 
 elements.nextBallBtn.addEventListener('click', drawNextBall);
+elements.autoDrawBtn.addEventListener('click', toggleAutoDraw);
+elements.autoSecondsInput.addEventListener('change', () => {
+	if (gameState.autoSeconds > 0) startAutoDraw(); // With the new time
+});
 elements.resetGameBtn.addEventListener('click', quitRoom);
 elements.newGameBtn.addEventListener('click', quitRoom);
 
@@ -601,7 +667,8 @@ document.addEventListener('keydown', (e) => {
 		gameState.isHost &&
 		gameState.isGameActive && e.code === 'Space' &&
 		!elements.nextBallBtn.disabled &&
-		// Space must keep working on the options and the QR themselves
+		// Space must keep working on the other controls themselves
+		!elements.autoDraw.contains(e.target) &&
 		!elements.optionsPanel.contains(e.target) &&
 		!elements.roomQr.contains(e.target)
 	) {
@@ -623,6 +690,9 @@ if (typeof i18n !== 'undefined') {
 }
 
 initOptions();
+elements.autoSecondsInput.value =
+	localStorage.getItem(AUTO_SECONDS_STORAGE_KEY) ??
+		elements.autoSecondsInput.value;
 showResumeButton();
 openRoomLink();
 globalThis.addEventListener('hashchange', openRoomLink);

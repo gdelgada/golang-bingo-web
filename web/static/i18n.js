@@ -77,6 +77,10 @@ const translations = {
 
 		// Game Screen - Controls
 		drawNextBall: 'Draw Next Ball',
+		nextBallIn: 'Next ball in {seconds} s',
+		autoSeconds: 'Seconds between balls (3 to 120)',
+		autoStart: 'Draw Automatically',
+		autoPause: 'Pause',
 		newGame: 'New Game',
 
 		// Game Over
@@ -166,6 +170,10 @@ const translations = {
 
 		// Game Screen - Controls
 		drawNextBall: 'Sacar Siguiente Bola',
+		nextBallIn: 'Próxima bola en {seconds} s',
+		autoSeconds: 'Segundos entre bolas (de 3 a 120)',
+		autoStart: 'Sacar Automáticamente',
+		autoPause: 'Pausar',
 		newGame: 'Nueva Partida',
 
 		// Game Over
