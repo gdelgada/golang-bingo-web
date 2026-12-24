@@ -2,6 +2,7 @@ package rooms
 
 import (
 	"encoding/json"
+	"slices"
 	"strings"
 	"testing"
 	"testing/synctest"
@@ -131,6 +132,50 @@ func TestGameEndsWhenTheDrumIsEmpty(t *testing.T) {
 	expect(t, host, errorReply, errGameFinished)
 }
 
+func TestNewGameInTheSameRoom(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		h := NewHub(DefaultLimits)
+		host := connect(t, h, "host")
+		send(h, host, request{Type: createRoom, DrumSize: 12, Theme: "summer"})
+		room := expect(t, host, roomCreated, "")
+		player := joinAs(t, h, "player", room.RoomID)
+
+		// Both in the middle of a game and after its last ball
+		for _, balls := range []int{5, 12} {
+			send(h, host, request{Type: setAuto, Seconds: 3})
+			expect(t, host, autoDraw, "")
+			time.Sleep(time.Duration(balls) * 3 * time.Second)
+			synctest.Wait()
+			for range balls {
+				expect(t, host, gameUpdate, "")
+				expect(t, player, gameUpdate, "")
+			}
+
+			send(h, host, request{Type: newGame})
+			if got := expect(t, host, autoDraw, "").Seconds; got != 0 {
+				t.Errorf("still drawing every %d seconds", got)
+			}
+			for _, c := range []*client{host, player} {
+				got := expect(t, c, gameUpdate, "").State
+				if got.LastBall != nil || slices.Contains(got.Drum, true) || !got.IsGameActive ||
+					got.DrumSize != 12 || got.Theme != "summer" {
+					t.Errorf("after %d balls, the new game is %+v", balls, got)
+				}
+			}
+			time.Sleep(time.Hour)
+			synctest.Wait()
+			expectNothing(t, player)
+		}
+
+		// The code and the key of the host are still valid
+		joinAs(t, h, "late", room.RoomID)
+		h.leave(host)
+		back := connect(t, h, "host")
+		send(h, back, request{Type: resumeRoom, RoomID: room.RoomID, HostToken: room.HostToken})
+		expect(t, back, roomResumed, "")
+	})
+}
+
 func TestOnlyTheHostControlsTheRoom(t *testing.T) {
 	h := NewHub(DefaultLimits)
 	host, room := openRoom(t, h, "host")
@@ -138,7 +183,7 @@ func TestOnlyTheHostControlsTheRoom(t *testing.T) {
 	stranger := connect(t, h, "stranger")
 
 	for _, c := range []*client{player, stranger} {
-		for _, kind := range []string{drawBall, setAuto, closeRoom} {
+		for _, kind := range []string{drawBall, setAuto, newGame, closeRoom} {
 			send(h, c, request{Type: kind})
 			expect(t, c, errorReply, errNotHost)
 		}

@@ -34,7 +34,7 @@ test('pickVoice: falls back to the same language only', () => {
 	assert.equal(pickVoice([{ lang: 'fr-FR' }], 'es-ES'), null);
 });
 
-test('announceBall: follows the options and the language', () => {
+test('announce: follows the options and the language', () => {
 	const spoken = [];
 	const vibrations = [];
 	globalThis.speechSynthesis = {
@@ -50,14 +50,14 @@ test('announceBall: follows the options and the language', () => {
 	navigator.vibrate = (ms) => vibrations.push(ms);
 
 	gameOptions.values = { ...allOff };
-	gameOptions.announceBall(7);
+	gameOptions.announce('7');
 	assert.deepEqual([spoken.length, vibrations.length], [0, 0]);
 
 	gameOptions.values = { ...allOff, voice: true };
 	i18n.currentLanguage = 'es';
-	gameOptions.announceBall(45);
+	gameOptions.announce('45');
 	i18n.currentLanguage = 'en';
-	gameOptions.announceBall(46);
+	gameOptions.announce('46');
 	assert.deepEqual(spoken, [
 		{ text: '45', lang: 'es-ES' },
 		{ text: '46', lang: 'en-GB' },
@@ -65,6 +65,6 @@ test('announceBall: follows the options and the language', () => {
 	assert.equal(vibrations.length, 0);
 
 	gameOptions.values = { ...allOff, vibration: true };
-	gameOptions.announceBall(8);
+	gameOptions.announce('8');
 	assert.deepEqual([spoken.length, vibrations.length], [2, 1]);
 });
