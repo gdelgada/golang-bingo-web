@@ -562,7 +562,8 @@ select.input-field option {
 }
 
 /* QR code to join the room */
-.room-qr {
+.room-qr,
+.players-panel {
 	background: var(--bg-card);
 	border: 1px solid rgba(102, 126, 234, 0.3);
 	border-radius: var(--border-radius);
@@ -571,7 +572,8 @@ select.input-field option {
 	text-align: center;
 }
 
-.room-qr summary {
+.room-qr summary,
+.players-panel summary {
 	min-height: 48px;
 	line-height: 48px;
 	font-size: 1.1rem;
@@ -579,7 +581,8 @@ select.input-field option {
 	cursor: pointer;
 }
 
-.room-qr summary:focus-visible {
+.room-qr summary:focus-visible,
+.players-panel summary:focus-visible {
 	outline: 3px solid #ffeb00;
 }
 
@@ -595,9 +598,35 @@ select.input-field option {
 	overflow-wrap: anywhere;
 }
 
-.room-qr p {
+.room-qr p,
+.players-panel p {
 	color: var(--text-secondary);
 	margin-bottom: 0.75rem;
+}
+
+.players-panel ul {
+	display: flex;
+	flex-wrap: wrap;
+	justify-content: center;
+	gap: 0.5rem;
+	max-height: 14rem;
+	margin-bottom: 0.75rem;
+	overflow-y: auto;
+	list-style: none;
+}
+
+.players-panel li {
+	max-width: 100%;
+	padding: 0.4rem 0.9rem;
+	border: 1px solid #48bb78;
+	border-radius: 999px;
+	overflow-wrap: anywhere;
+}
+
+.players-panel li.is-offline {
+	border-color: rgba(160, 174, 192, 0.5);
+	border-style: dashed;
+	color: var(--text-secondary);
 }
 
 /* Device options */

@@ -35,8 +35,8 @@ func send(h *Hub, c *client, req request) {
 	h.handle(c, data)
 }
 
-// next returns the oldest message waiting for a client.
-func next(t *testing.T, c *client) reply {
+// take returns the oldest message waiting for a client, if there is one.
+func take(t *testing.T, c *client) (reply, bool) {
 	t.Helper()
 	select {
 	case data := <-c.queue:
@@ -44,10 +44,24 @@ func next(t *testing.T, c *client) reply {
 		if err := json.Unmarshal(data, &message); err != nil {
 			t.Fatal(err)
 		}
-		return message
+		return message, true
 	default:
-		t.Fatal("no message waiting")
-		return reply{}
+		return reply{}, false
+	}
+}
+
+// next is like take, but skips the lists of players, which come at any
+// time and have their own tests, and there must be a message.
+func next(t *testing.T, c *client) reply {
+	t.Helper()
+	for {
+		message, ok := take(t, c)
+		if !ok {
+			t.Fatal("no message waiting")
+		}
+		if message.Type != playerList {
+			return message
+		}
 	}
 }
 
@@ -62,10 +76,14 @@ func expect(t *testing.T, c *client, kind, code string) reply {
 
 func expectNothing(t *testing.T, c *client) {
 	t.Helper()
-	select {
-	case data := <-c.queue:
-		t.Fatalf("unexpected message: %s", data)
-	default:
+	for {
+		message, ok := take(t, c)
+		if !ok {
+			return
+		}
+		if message.Type != playerList {
+			t.Fatalf("unexpected message: %+v", message)
+		}
 	}
 }
 

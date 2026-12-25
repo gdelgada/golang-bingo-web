@@ -55,6 +55,14 @@ test('the time between automatic draws matches the server', async () => {
 	}
 });
 
+test('the length of the names matches the server', async () => {
+	const html = await read('../static/index.html');
+	const go = await read('../../internal/rooms/guests.go');
+	const [, length] = go.match(/maxNameLength\s+= (\d+)/);
+	const input = html.match(/<input[^>]*id="playerName"[^>]*>/)[0];
+	assert.match(input, new RegExp(`maxlength="${length}"`));
+});
+
 test('the page does not load anything from other sites', async () => {
 	for (const name of ['index.html', 'styles.css']) {
 		const text = await read(`../static/${name}`);

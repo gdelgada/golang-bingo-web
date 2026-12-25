@@ -35,11 +35,14 @@ type room struct {
 	creatorIP string
 	game      *game.Game
 	host      *client // nil while the host is away
-	players   map[*client]struct{}
+	players   map[*client]*guest
+	guests    []*guest    // Everyone who has joined, in order
 	expiry    *time.Timer // Closes the room; set only while the host is away
 
 	autoDraw time.Duration // Time between automatic draws, or 0
 	nextDraw *time.Timer   // Set only while they are running
+
+	guestsTimer *time.Timer // Set only while the host has old data
 }
 
 // NewHub returns a hub without rooms.
@@ -82,7 +85,9 @@ func (h *Hub) leave(c *client) {
 	}
 	c.room = nil
 	if r.host != c {
+		r.players[c].online--
 		delete(r.players, c)
+		h.sendGuestsSoon(r)
 		return
 	}
 	r.host = nil
@@ -188,7 +193,7 @@ func (h *Hub) create(c *client, req request) {
 		creatorIP: c.ip,
 		game:      g,
 		host:      c,
-		players:   map[*client]struct{}{},
+		players:   map[*client]*guest{},
 	}
 	h.rooms[id] = r
 	h.roomsPer[c.ip]++
@@ -205,6 +210,10 @@ func (h *Hub) create(c *client, req request) {
 }
 
 func (h *Hub) join(c *client, req request) {
+	if len(req.PlayerID) > maxGuestIDSize {
+		c.sendError(errInvalidMessage)
+		return
+	}
 	r := h.find(c, req.RoomID, nil)
 	if r == nil {
 		return
@@ -213,8 +222,9 @@ func (h *Hub) join(c *client, req request) {
 		c.sendError(errRoomFull)
 		return
 	}
-	r.players[c] = struct{}{}
+	r.players[c] = r.welcome(req.PlayerID, req.Name, h.limits.PlayersPerRoom)
 	c.room = r
+	h.sendGuestsSoon(r)
 	state := r.game.State()
 	c.send(reply{Type: joinedRoom, RoomID: r.id, HostAway: r.host == nil, State: &state})
 }
@@ -248,6 +258,7 @@ func (h *Hub) resume(c *client, req request) {
 		Seconds:   int(r.autoDraw / time.Second),
 		State:     &state,
 	})
+	r.sendGuests()
 	h.scheduleDraw(r)
 }
 

@@ -89,6 +89,23 @@
 							style="text-transform: uppercase; letter-spacing: 5px; text-align: center; font-size: 2rem; font-weight: bold"
 						>
 					</div>
+					<div class="input-group">
+						<label for="playerName" data-i18n="playerNameLabel">
+							Name or alias (optional)
+						</label>
+						<input
+							type="text"
+							id="playerName"
+							class="input-field"
+							maxlength="20"
+							autocomplete="nickname"
+							placeholder="Anonymous"
+							data-i18n="anonymous"
+							data-i18n-placeholder
+						>
+						<small
+							data-i18n="playerNameHint">Only the host will see it</small>
+					</div>
 					<button id="joinRoomBtn" class="btn btn-primary btn-large">
 						<span class="btn-icon">🚀</span>
 						<span data-i18n="joinBtn">Join</span>
@@ -214,6 +231,18 @@
 					<p id="roomQrLocalOnly" data-i18n="qrLocalOnly" hidden>
 						Phones cannot open "localhost"
 					</p>
+				</details>
+
+				<!-- Everyone who has joined (host only) -->
+				<details id="playersPanel" class="players-panel" open hidden>
+					<summary>
+						<span data-i18n="playersTitle">Connected players</span>:
+						<span id="playersOnline">0</span>
+					</summary>
+					<p id="noPlayers" data-i18n="noPlayers">
+						Nobody has joined yet
+					</p>
+					<ul id="playersList"></ul>
 				</details>
 
 				<!-- Options for this device (host and players) -->
