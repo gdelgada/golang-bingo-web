@@ -6,7 +6,9 @@ Elige según quién va a jugar:
 | --- | --- |
 | Todos en la misma wifi | [En tu ordenador](#en-tu-ordenador) |
 | En un servidor propio, siempre encendido | [Docker](#docker) |
-| Jugadores por internet | [Docker](#docker) y un [proxy inverso](#proxy-inverso-con-https) |
+| En un servidor propio con Linux, sin Docker | [Servicio de systemd](#servicio-de-systemd) |
+| Jugadores por internet, abriendo los puertos 80 y 443 | Docker o systemd, y un [proxy inverso](#proxy-inverso-con-https) |
+| Jugadores por internet, sin abrir puertos | Docker o systemd, y [Cloudflare Tunnel](#cloudflare-tunnel) |
 
 En todos los casos:
 
@@ -77,6 +79,77 @@ GitHub la publica cuando llega código a `develop` o `main`, y con cada versión
 2. En el repositorio de GitHub, abre **Settings → Secrets and variables → Actions**.
 3. Añade la **variable** `DOCKERHUB_USERNAME` con tu usuario y el **secreto** `DOCKERHUB_TOKEN` con el token.
 
+## Servicio de systemd
+
+Para que arranque solo en un servidor con Linux, sin Docker. Con [Go](https://go.dev/dl/) instalado, compila el programa desde una copia del repositorio:
+
+```bash
+CGO_ENABLED=0 go build -buildvcs=false -trimpath -ldflags="-s -w" -o compile/bingo .
+sudo install -m 755 compile/bingo /usr/local/bin/bingo
+```
+
+Crea `/etc/systemd/system/bingo.service`:
+
+```ini
+[Unit]
+Description=Bingo Master
+After=network.target
+
+[Service]
+DynamicUser=yes
+ExecStart=/usr/local/bin/bingo
+Environment=SERVER_PORT=8000
+Restart=always
+RestartSec=5
+NoNewPrivileges=true
+ProtectHome=true
+MemoryMax=512M
+
+[Install]
+WantedBy=multi-user.target
+```
+
+`DynamicUser` lo ejecuta con un usuario propio y sin privilegios. Si ya tenías el bingo abierto, ciérralo antes para liberar el puerto, y activa el servicio:
+
+```bash
+sudo systemctl daemon-reload
+sudo systemctl enable --now bingo
+curl -I http://localhost:8000                    # Debe responder 200 OK
+sudo journalctl -u bingo -n 50 --no-pager        # Ver el registro
+```
+
+### Actualizar el servicio
+
+Instala una vez el script [`update-service.sh`](../scripts/update-service.sh):
+
+```bash
+sudo install -m 755 scripts/update-service.sh /usr/local/sbin/update-bingo
+```
+
+Para cada versión nueva, compílala e instálala. **Las partidas en curso se pierden:**
+
+```bash
+CGO_ENABLED=0 go build -buildvcs=false -trimpath -ldflags="-s -w" -o compile/bingo .
+sudo update-bingo compile/bingo
+```
+
+El script reinicia el servicio y comprueba que responde. Si la versión nueva no funciona, recupera la anterior.
+
+> Usa la copia de `/usr/local/sbin`, no la del repositorio: así, quien pueda modificar el repositorio no puede cambiar lo que ejecutas con `sudo`.
+
+### Si va detrás de un proxy o un túnel
+
+Añade a `[Service]`, con tu dirección:
+
+```ini
+Environment=PUBLIC_URL=https://bingo.example.com
+Environment=TRUST_PROXY=true
+IPAddressDeny=any
+IPAddressAllow=localhost
+```
+
+Las dos últimas líneas cierran el acceso directo al puerto: solo se entra desde el propio servidor, donde está el proxy. En casa también habrá que usar la dirección pública. Aplica los cambios con `sudo systemctl daemon-reload && sudo systemctl restart bingo`.
+
 ## Proxy inverso con HTTPS
 
 Para jugar por internet hace falta un dominio y un proxy que añada HTTPS. El proxy debe:
@@ -85,7 +158,7 @@ Para jugar por internet hace falta un dominio y un proxy que añada HTTPS. El pr
 2. **Permitir WebSocket** en `/ws`.
 3. **Añadir la IP de cada jugador** a `X-Forwarded-For`.
 
-En el `.env` de la aplicación:
+En el `.env` de la aplicación, o en el [servicio de systemd](#si-va-detrás-de-un-proxy-o-un-túnel):
 
 ```bash
 PUBLIC_URL=https://bingo.example.com
@@ -119,3 +192,15 @@ location / {
 ```
 
 De `X-Forwarded-For` cuenta la **última** dirección, la que añade tu proxy, porque las anteriores las puede escribir cualquiera. Por eso debe haber un solo proxy delante de la aplicación.
+
+## Cloudflare Tunnel
+
+Publica el bingo con HTTPS sin abrir puertos en el router. Hace falta un dominio en Cloudflare, y hace el papel del proxy inverso: no pongas otro delante.
+
+1. Configura `PUBLIC_URL`, `TRUST_PROXY=true` y el cierre del acceso directo, como en el [proxy inverso](#proxy-inverso-con-https).
+2. Crea el túnel siguiendo la [guía de Cloudflare](https://developers.cloudflare.com/cloudflare-one/networks/connectors/cloudflare-tunnel/get-started/create-remote-tunnel/). Publica tu subdominio con `http://localhost:8000` como **Service URL**.
+3. No cambies **HTTP Host Header** en la ruta del túnel: la página abriría, pero no se podrían crear salas.
+
+Para comprobarlo, crea una sala desde un móvil sin wifi, con datos, escanea el QR con otro dispositivo y saca una bola. Debe aparecer en los dos.
+
+> **El bingo no tiene contraseña:** quien conozca la dirección puede crear salas, dentro de los límites de la aplicación.
