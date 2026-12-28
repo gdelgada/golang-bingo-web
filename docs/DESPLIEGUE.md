@@ -119,7 +119,24 @@ curl -I http://localhost:8000                    # Debe responder 200 OK
 sudo journalctl -u bingo -n 50 --no-pager        # Ver el registro
 ```
 
-Para actualizarlo, repite la compilación y ejecuta `sudo systemctl restart bingo`.
+### Actualizar el servicio
+
+Instala una vez el script [`update-service.sh`](../scripts/update-service.sh):
+
+```bash
+sudo install -m 755 scripts/update-service.sh /usr/local/sbin/update-bingo
+```
+
+Para cada versión nueva, compílala e instálala. **Las partidas en curso se pierden:**
+
+```bash
+CGO_ENABLED=0 go build -buildvcs=false -trimpath -ldflags="-s -w" -o "$HOME/bingo" .
+sudo update-bingo "$HOME/bingo"
+```
+
+El script reinicia el servicio y comprueba que responde. Si la versión nueva no funciona, recupera la anterior.
+
+> Usa la copia de `/usr/local/sbin`, no la del repositorio: así, quien pueda modificar el repositorio no puede cambiar lo que ejecutas con `sudo`.
 
 ### Si va detrás de un proxy o un túnel
 
