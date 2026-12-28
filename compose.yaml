@@ -1,0 +1,17 @@
+services:
+  bingo:
+    # To use the published image instead of building it, replace this line with
+    # image: <Docker Hub user>/golang-bingo-web
+    build: .
+    ports:
+      - "${SERVER_PORT:-8000}:8000"
+    environment:
+      # Address that players open, for the QR code. The container cannot find
+      # it out: use the address of this computer in your network.
+      PUBLIC_URL: ${PUBLIC_URL:-}
+      # Only behind a reverse proxy: see docs/DESPLIEGUE.md
+      TRUST_PROXY: ${TRUST_PROXY:-}
+    restart: unless-stopped
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
