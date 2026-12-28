@@ -3,6 +3,7 @@
 
 # Build output
 /bin/
+/compile/
 /dist/
 /golang-bingo-web
 *.exe

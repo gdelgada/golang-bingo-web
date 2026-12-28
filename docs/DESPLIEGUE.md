@@ -84,9 +84,8 @@ GitHub la publica cuando llega código a `develop` o `main`, y con cada versión
 Para que arranque solo en un servidor con Linux, sin Docker. Con [Go](https://go.dev/dl/) instalado, compila el programa desde una copia del repositorio:
 
 ```bash
-CGO_ENABLED=0 go build -buildvcs=false -trimpath -ldflags="-s -w" -o "$HOME/bingo" .
-sudo install -m 755 "$HOME/bingo" /usr/local/bin/bingo
-rm "$HOME/bingo"
+CGO_ENABLED=0 go build -buildvcs=false -trimpath -ldflags="-s -w" -o compile/bingo .
+sudo install -m 755 compile/bingo /usr/local/bin/bingo
 ```
 
 Crea `/etc/systemd/system/bingo.service`:
@@ -130,8 +129,8 @@ sudo install -m 755 scripts/update-service.sh /usr/local/sbin/update-bingo
 Para cada versión nueva, compílala e instálala. **Las partidas en curso se pierden:**
 
 ```bash
-CGO_ENABLED=0 go build -buildvcs=false -trimpath -ldflags="-s -w" -o "$HOME/bingo" .
-sudo update-bingo "$HOME/bingo"
+CGO_ENABLED=0 go build -buildvcs=false -trimpath -ldflags="-s -w" -o compile/bingo .
+sudo update-bingo compile/bingo
 ```
 
 El script reinicia el servicio y comprueba que responde. Si la versión nueva no funciona, recupera la anterior.
