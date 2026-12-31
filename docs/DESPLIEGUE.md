@@ -133,9 +133,61 @@ CGO_ENABLED=0 go build -buildvcs=false -trimpath -ldflags="-s -w" -o compile/bin
 sudo update-bingo compile/bingo
 ```
 
-El script reinicia el servicio y comprueba que responde. Si la versión nueva no funciona, recupera la anterior.
+El script reinicia el servicio y comprueba que responde. Si la versión nueva no funciona, recupera la anterior. Si es idéntica a la instalada, no reinicia nada.
 
 > Usa la copia de `/usr/local/sbin`, no la del repositorio: así, quien pueda modificar el repositorio no puede cambiar lo que ejecutas con `sudo`.
+
+### Actualizar al compilar
+
+Opcional. Un administrador lo prepara una vez y, desde entonces, basta con compilar, sin `sudo`: systemd vigila `compile/bingo` y, cuando cambia, ejecuta `update-bingo`.
+
+Instala el script `update-bingo` como en el [apartado anterior](#actualizar-el-servicio), aunque ya lo tuvieras: las copias antiguas no sirven. En los dos archivos siguientes, cambia `/ruta/al/repositorio` por la ruta completa de tu copia, y `USUARIO` por quien compila.
+
+Crea `/etc/systemd/system/bingo-update.path`:
+
+```ini
+[Unit]
+Description=Watch for new versions of Bingo Master
+
+[Path]
+PathChanged=/ruta/al/repositorio/compile/bingo
+
+[Install]
+WantedBy=multi-user.target
+```
+
+Crea `/etc/systemd/system/bingo-update.service`:
+
+```ini
+[Unit]
+Description=Update Bingo Master
+
+[Service]
+Type=oneshot
+Environment=READ_AS=USUARIO
+ExecStart=/usr/local/sbin/update-bingo /ruta/al/repositorio/compile/bingo
+TimeoutStartSec=5min
+```
+
+Activa la vigilancia. El servicio `bingo-update` no se activa: lo arranca ella.
+
+```bash
+sudo systemctl daemon-reload
+sudo systemctl enable --now bingo-update.path
+```
+
+Para publicar una versión, ejecuta [`build-service.sh`](../scripts/build-service.sh), que pasa los tests y compila. Unos segundos después puedes comprobar el resultado:
+
+```bash
+scripts/build-service.sh
+systemctl status bingo-update.service            # Debe terminar con status=0/SUCCESS
+cmp compile/bingo /usr/local/bin/bingo           # Sin respuesta: es la versión instalada
+```
+
+El detalle está en `sudo journalctl -u bingo-update -n 50 --no-pager`. Para volver a actualizar a mano: `sudo systemctl disable --now bingo-update.path`.
+
+> - **Cada compilación que cambie el programa corta las partidas en curso**, también un `go build` a mano sobre `compile/bingo`.
+> - **Quien pueda escribir en `compile/` decide qué se publica.** Da ese permiso solo a quien deba tenerlo. El programa se sigue ejecutando sin privilegios, no como root.
 
 ### Si va detrás de un proxy o un túnel
 

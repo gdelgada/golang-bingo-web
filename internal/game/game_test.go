@@ -60,6 +60,28 @@ func TestDrawCallsEveryBallOnce(t *testing.T) {
 	}
 }
 
+func TestFinishNeedsAnEmptyDrum(t *testing.T) {
+	g, _ := New(MinBalls, "default")
+	for range MinBalls {
+		if err := g.Finish(); !errors.Is(err, ErrBallsLeft) || g.State().IsFinished {
+			t.Fatalf("Finish() error = %v with balls left, want ErrBallsLeft", err)
+		}
+		g.Draw()
+	}
+	if g.State().IsFinished {
+		t.Error("the last ball finished the game")
+	}
+	for range 2 { // Repeating it does nothing
+		if err := g.Finish(); err != nil || !g.State().IsFinished {
+			t.Errorf("Finish() error = %v, finished = %v", err, g.State().IsFinished)
+		}
+	}
+	g.Restart()
+	if g.State().IsFinished {
+		t.Error("the new game is already finished")
+	}
+}
+
 func TestDrawIsUniform(t *testing.T) {
 	const rounds = 20000
 	counts := make([]int, MinBalls)
@@ -88,7 +110,7 @@ func TestStateIsASnapshot(t *testing.T) {
 
 	got, _ := json.Marshal(before)
 	want := `{"drum":[false,false,false,false,false,false,false,false,false,false],` +
-		`"lastBall":null,"drumSize":10,"isGameActive":true,"theme":"summer"}`
+		`"lastBall":null,"drumSize":10,"isGameActive":true,"isFinished":false,"theme":"summer"}`
 	if string(got) != want {
 		t.Errorf("JSON = %s, want %s", got, want)
 	}
