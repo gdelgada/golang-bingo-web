@@ -15,8 +15,9 @@ const (
 )
 
 var (
-	ErrInvalid  = errors.New("game: invalid number of balls or theme")
-	ErrFinished = errors.New("game: all balls have been called")
+	ErrInvalid   = errors.New("game: invalid number of balls or theme")
+	ErrFinished  = errors.New("game: all balls have been called")
+	ErrBallsLeft = errors.New("game: there are balls left")
 )
 
 var themes = []string{"default", "christmas", "summer"}
@@ -24,11 +25,15 @@ var themes = []string{"default", "christmas", "summer"}
 // State is a snapshot of a game, in the format the browser expects.
 type State struct {
 	// Drum tells whether each ball has been called; ball n is at index n-1.
-	Drum         []bool `json:"drum"`
-	LastBall     *int   `json:"lastBall"`
-	DrumSize     int    `json:"drumSize"`
-	IsGameActive bool   `json:"isGameActive"`
-	Theme        string `json:"theme"`
+	Drum     []bool `json:"drum"`
+	LastBall *int   `json:"lastBall"`
+	DrumSize int    `json:"drumSize"`
+	// IsGameActive tells whether there are balls left.
+	IsGameActive bool `json:"isGameActive"`
+	// IsFinished tells whether the host has ended the game, which leaves
+	// time to check the cards after the last ball.
+	IsFinished bool   `json:"isFinished"`
+	Theme      string `json:"theme"`
 }
 
 // Game is a bingo drum. It is not safe for concurrent use.
@@ -36,6 +41,7 @@ type Game struct {
 	drum      []bool
 	remaining int
 	lastBall  int // 0 until the first draw
+	finished  bool
 	theme     string
 }
 
@@ -52,6 +58,16 @@ func (g *Game) Restart() {
 	clear(g.drum)
 	g.remaining = len(g.drum)
 	g.lastBall = 0
+	g.finished = false
+}
+
+// Finish ends a game whose balls have all been called.
+func (g *Game) Finish() error {
+	if g.remaining > 0 {
+		return ErrBallsLeft
+	}
+	g.finished = true
+	return nil
 }
 
 // Draw calls a random ball among the remaining ones.
@@ -87,6 +103,7 @@ func (g *Game) State() State {
 		Drum:         slices.Clone(g.drum),
 		DrumSize:     len(g.drum),
 		IsGameActive: g.remaining > 0,
+		IsFinished:   g.finished,
 		Theme:        g.theme,
 	}
 	if g.lastBall != 0 {

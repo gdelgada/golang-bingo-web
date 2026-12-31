@@ -348,6 +348,18 @@
 						<span id="nextBallLabel" data-i18n="drawNextBall"
 						>Draw Next Ball</span>
 					</button>
+					<button
+						id="finishGameBtn"
+						class="btn btn-primary btn-large"
+						hidden
+					>
+						<span class="btn-icon">🏁</span>
+						<span data-i18n="finishGame">Finish Game</span>
+					</button>
+					<button id="newGameBtn" class="btn btn-primary btn-large" hidden>
+						<span class="btn-icon">🎮</span>
+						<span data-i18n="newGame">New Game</span>
+					</button>
 					<div id="autoDraw" class="auto-draw">
 						<label for="autoSeconds" data-i18n="autoSeconds">
 							Seconds between balls (3 to 120)
@@ -376,35 +388,12 @@
 						<span data-i18n="closeRoom">Close Room</span>
 					</button>
 				</div>
-			</div>
 
-			<!-- Game Over Overlay -->
-			<div
-				id="gameOverOverlay"
-				class="game-over-overlay"
-				style="display: none"
-			>
-				<div class="game-over-card">
-					<h2 class="game-over-title" data-i18n="gameCompleted">
-						🎉 Game Completed! 🎉
-					</h2>
-					<p class="game-over-message" data-i18n="allBallsCalled">
-						All balls have been called
-					</p>
-					<button id="newGameBtn" class="btn btn-primary btn-large">
-						<span class="btn-icon">🎮</span>
-						<span data-i18n="playAgain">Play Again</span>
-					</button>
-					<div id="waitForGame">
-						<p class="game-over-message" data-i18n="waitForGame">
-							Wait here: the next game will appear on its own
-						</p>
-						<button id="leaveRoomBtn" class="btn btn-secondary">
-							<span class="btn-icon">🚪</span>
-							<span data-i18n="leaveRoom">Leave Room</span>
-						</button>
-					</div>
-				</div>
+				<!-- Players only get it between games -->
+				<button id="leaveRoomBtn" class="btn btn-secondary leave-room" hidden>
+					<span class="btn-icon">🚪</span>
+					<span data-i18n="leaveRoom">Leave Room</span>
+				</button>
 			</div>
 		</div>
 

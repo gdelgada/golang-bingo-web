@@ -13,7 +13,8 @@ const NO_GAME = {
 	drum: [],
 	lastBall: null,
 	drumSize: 0,
-	isGameActive: false,
+	isGameActive: false, // Whether there are balls left
+	isFinished: false, // Whether the host has ended the game
 	theme: 'default',
 	roomId: null,
 	isHost: false,
@@ -42,6 +43,7 @@ const elements = {
 	backFromSetupBtn: document.getElementById('backFromSetupBtn'),
 	startGameBtn: document.getElementById('startGameBtn'),
 	nextBallBtn: document.getElementById('nextBallBtn'),
+	finishGameBtn: document.getElementById('finishGameBtn'),
 	resetGameBtn: document.getElementById('resetGameBtn'),
 	newGameBtn: document.getElementById('newGameBtn'),
 	closeRoomBtn: document.getElementById('closeRoomBtn'),
@@ -74,8 +76,6 @@ const elements = {
 	totalCount: document.getElementById('totalCount'),
 	progressFill: document.getElementById('progressFill'),
 	progressText: document.getElementById('progressText'),
-	waitForGame: document.getElementById('waitForGame'),
-	gameOverOverlay: document.getElementById('gameOverOverlay'),
 	roomCodeDisplay: document.getElementById('roomCodeDisplay'),
 	resumeRoomCode: document.getElementById('resumeRoomCode'),
 	currentRoomCode: document.getElementById('currentRoomCode'),
@@ -102,10 +102,18 @@ function hideNotice() {
 	elements.notice.hidden = true;
 }
 
+/** After the last ball, everyone can check their cards until the host ends. */
+function isWaitingToFinish() {
+	return !gameState.isGameActive && !gameState.isFinished;
+}
+
 function showConnectionStatus() {
 	if (!gameState.isOnline) showNotice('offline');
 	else if (gameState.isHostAway) showNotice('hostAway');
 	else if (gameState.isNewGame) showNotice('newGameStarted');
+	else if (gameState.isFinished) {
+		showNotice(gameState.isHost ? 'gameFinished' : 'gameFinishedWait');
+	} else if (isWaitingToFinish()) showNotice('allBallsCalled');
 	else hideNotice();
 	updateDrawButtons();
 }
@@ -232,8 +240,6 @@ function enterRoom(data, isHost) {
 	if (!isReconnection) {
 		setEntering(false);
 		elements.controls.style.display = isHost ? 'flex' : 'none';
-		elements.newGameBtn.hidden = !isHost;
-		elements.waitForGame.hidden = isHost;
 		showScreen('gameScreen');
 		updateRoomCodeDisplay();
 		renderPlayers([]);
@@ -254,11 +260,12 @@ function updateGame(state, canAnnounce) {
 	const isNewGame = canAnnounce && state.lastBall === null &&
 		gameState.lastBall !== null;
 
+	const isJustFinished = state.isFinished && !gameState.isFinished;
+
 	stopRolling();
 	Object.assign(gameState, state);
 	gameState.isNewGame = state.lastBall === null &&
 		(isNewGame || gameState.isNewGame);
-	if (state.isGameActive) elements.gameOverOverlay.style.display = 'none';
 	document.body.setAttribute('data-theme', state.theme);
 	renderBoard();
 	updateStats();
@@ -266,8 +273,7 @@ function updateGame(state, canAnnounce) {
 	showConnectionStatus();
 	if (isNewBall) gameOptions.announce(String(state.lastBall));
 	if (isNewGame) gameOptions.announce(i18n.t('newGameStarted'));
-	// Let everyone see the last ball before covering it
-	if (!state.isGameActive) setTimeout(gameOver, isNewBall ? 500 : 0);
+	if (isJustFinished) triggerConfetti();
 }
 
 /** Goes back to the start, explaining why if it was not the user's choice. */
@@ -278,7 +284,6 @@ function leaveRoom(noticeKey) {
 	Object.assign(gameState, NO_GAME);
 	restartCountdown();
 	document.body.setAttribute('data-theme', gameState.theme);
-	elements.gameOverOverlay.style.display = 'none';
 	elements.roomQr.hidden = true;
 	elements.playersPanel.hidden = true;
 	history.replaceState(null, '', globalThis.location.pathname);
@@ -584,10 +589,17 @@ function restartCountdown() {
 }
 
 function updateDrawButtons() {
-	const { autoSeconds, isGameActive, isOnline } = gameState;
+	const { autoSeconds, isGameActive, isFinished, isHost, isOnline } =
+		gameState;
 	const isRolling = rollInterval !== null;
 	const isAutomatic = autoSeconds > 0 && isGameActive && isOnline;
 
+	elements.nextBallBtn.hidden = !isGameActive;
+	elements.autoDraw.hidden = !isGameActive;
+	elements.finishGameBtn.hidden = isGameActive || isFinished;
+	elements.newGameBtn.hidden = !isFinished;
+	elements.resetGameBtn.hidden = isFinished; // newGameBtn does the same
+	elements.leaveRoomBtn.hidden = isHost || !isFinished;
 	elements.nextBallBtn.disabled = !isOnline || isRolling || isAutomatic;
 	let label = i18n.t('drawNextBall');
 	if (isRolling) {
@@ -602,7 +614,14 @@ function updateDrawButtons() {
 	const autoKey = autoSeconds > 0 ? 'autoPause' : 'autoStart';
 	elements.autoDrawLabel.dataset.i18n = autoKey; // To follow the language
 	elements.autoDrawLabel.textContent = i18n.t(autoKey);
-	for (const name of ['autoDrawBtn', 'resetGameBtn', 'newGameBtn']) {
+	for (
+		const name of [
+			'autoDrawBtn',
+			'finishGameBtn',
+			'resetGameBtn',
+			'newGameBtn',
+		]
+	) {
 		elements[name].disabled = !isOnline;
 	}
 }
@@ -620,14 +639,6 @@ function startAutoDraw() {
 	if (!input.reportValidity()) return;
 	localStorage.setItem(AUTO_SECONDS_STORAGE_KEY, input.value);
 	connection.send({ type: 'SET_AUTO_DRAW', seconds: input.valueAsNumber });
-}
-
-function gameOver() {
-	const isShown = elements.gameOverOverlay.style.display !== 'none';
-	// The user may have left the room in the meantime
-	if (gameState.roomId === null || gameState.isGameActive || isShown) return;
-	elements.gameOverOverlay.style.display = 'flex';
-	triggerConfetti();
 }
 
 /** Everyone stays in the room, with the same code. */
@@ -727,8 +738,15 @@ elements.autoDrawBtn.addEventListener('click', toggleAutoDraw);
 elements.autoSecondsInput.addEventListener('change', () => {
 	if (gameState.autoSeconds > 0) startAutoDraw(); // With the new time
 });
+elements.finishGameBtn.addEventListener(
+	'click',
+	() => connection.send({ type: 'FINISH_GAME' }),
+);
 elements.resetGameBtn.addEventListener('click', startNewGame);
-elements.newGameBtn.addEventListener('click', startNewGame);
+elements.newGameBtn.addEventListener('click', (e) => {
+	// It shows up where "Finish Game" was: a double click must not skip to it
+	if (e.detail <= 1) startNewGame();
+});
 elements.closeRoomBtn.addEventListener('click', quitRoom);
 elements.leaveRoomBtn.addEventListener('click', quitRoom);
 

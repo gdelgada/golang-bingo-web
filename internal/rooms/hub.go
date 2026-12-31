@@ -150,6 +150,8 @@ func (h *Hub) handle(c *client, data []byte) {
 		h.draw(c)
 	case setAuto:
 		h.setAutoDraw(c, req)
+	case finishGame:
+		h.finish(c)
 	case newGame:
 		h.restart(c)
 	case closeRoom:
@@ -299,13 +301,26 @@ func (h *Hub) draw(c *client) {
 	h.drawIn(c.room)
 }
 
-// drawIn draws a ball in a room whose game has not finished.
+// drawIn draws a ball in a room whose drum is not empty.
 func (h *Hub) drawIn(r *room) {
 	if _, err := r.game.Draw(); err != nil {
 		panic(err) // The random source of the system never fails
 	}
 	r.toEveryone()
 	h.scheduleDraw(r)
+}
+
+// finish ends a game without balls left, once the host has checked the cards.
+func (h *Hub) finish(c *client) {
+	if !c.isHost() {
+		c.sendError(errNotHost)
+		return
+	}
+	if err := c.room.game.Finish(); err != nil {
+		c.sendError(errInvalidMessage) // The page only offers it at the end
+		return
+	}
+	c.room.toEveryone()
 }
 
 // restart starts another game in the same room, with the same players.

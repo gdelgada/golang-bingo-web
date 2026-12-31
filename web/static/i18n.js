@@ -89,15 +89,16 @@ const translations = {
 		autoSeconds: 'Seconds between balls (3 to 120)',
 		autoStart: 'Draw Automatically',
 		autoPause: 'Pause',
+		finishGame: 'Finish Game',
 		newGame: 'New Game',
 		closeRoom: 'Close Room',
 		newGameStarted: 'New game!',
 
-		// Game Over
-		gameCompleted: '🎉 Game Completed! 🎉',
+		// End of the game
 		allBallsCalled: 'All balls have been called',
-		playAgain: 'Play Again',
-		waitForGame: 'Wait here: the next game will appear on its own',
+		gameFinished: 'The game has finished',
+		gameFinishedWait:
+			'The game has finished. Waiting for the administrator to start a new one',
 		leaveRoom: 'Leave Room',
 
 		// Meta
@@ -194,15 +195,16 @@ const translations = {
 		autoSeconds: 'Segundos entre bolas (de 3 a 120)',
 		autoStart: 'Sacar Automáticamente',
 		autoPause: 'Pausar',
+		finishGame: 'Finalizar Partida',
 		newGame: 'Nueva Partida',
 		closeRoom: 'Cerrar Sala',
 		newGameStarted: '¡Nueva partida!',
 
-		// Game Over
-		gameCompleted: '🎉 ¡Partida Completada! 🎉',
+		// End of the game
 		allBallsCalled: 'Todas las bolas han sido cantadas',
-		playAgain: 'Jugar de Nuevo',
-		waitForGame: 'Espera aquí: la próxima partida aparecerá sola',
+		gameFinished: 'La partida ha finalizado',
+		gameFinishedWait:
+			'La partida ha finalizado. Esperando a que el administrador comience una nueva',
 		leaveRoom: 'Salir de la Sala',
 
 		// Meta

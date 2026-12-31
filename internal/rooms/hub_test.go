@@ -137,17 +137,44 @@ func TestEveryoneSeesTheSameGame(t *testing.T) {
 	}
 }
 
-func TestGameEndsWhenTheDrumIsEmpty(t *testing.T) {
+func TestHostFinishesTheGameWhenTheDrumIsEmpty(t *testing.T) {
 	h := NewHub(DefaultLimits)
-	host, _ := openRoom(t, h, "host")
+	host, room := openRoom(t, h, "host")
+	player := joinAs(t, h, "player", room.RoomID)
 	for i := range 10 {
+		send(h, host, request{Type: finishGame})
+		expect(t, host, errorReply, errInvalidMessage)
+
 		send(h, host, request{Type: drawBall})
-		if got := expect(t, host, gameUpdate, "").State.IsGameActive; got != (i < 9) {
-			t.Fatalf("after ball %d the game is active: %v", i+1, got)
+		for _, c := range []*client{host, player} {
+			got := expect(t, c, gameUpdate, "").State
+			if got.IsGameActive != (i < 9) || got.IsFinished {
+				t.Fatalf("after ball %d the game is %+v", i+1, got)
+			}
 		}
 	}
 	send(h, host, request{Type: drawBall})
 	expect(t, host, errorReply, errGameFinished)
+
+	send(h, host, request{Type: finishGame})
+	for _, c := range []*client{host, player} {
+		if got := expect(t, c, gameUpdate, "").State; !got.IsFinished || got.LastBall == nil {
+			t.Errorf("the finished game is %+v", got)
+		}
+	}
+
+	// Those who arrive later see it too
+	late := connect(t, h, "late")
+	send(h, late, request{Type: joinRoom, RoomID: room.RoomID})
+	if !expect(t, late, joinedRoom, "").State.IsFinished {
+		t.Error("not finished for a late player")
+	}
+	h.leave(host)
+	back := connect(t, h, "host")
+	send(h, back, request{Type: resumeRoom, RoomID: room.RoomID, HostToken: room.HostToken})
+	if !expect(t, back, roomResumed, "").State.IsFinished {
+		t.Error("not finished after resuming the room")
+	}
 }
 
 func TestNewGameInTheSameRoom(t *testing.T) {
@@ -168,6 +195,11 @@ func TestNewGameInTheSameRoom(t *testing.T) {
 				expect(t, host, gameUpdate, "")
 				expect(t, player, gameUpdate, "")
 			}
+			if balls == 12 {
+				send(h, host, request{Type: finishGame})
+				expect(t, host, gameUpdate, "")
+				expect(t, player, gameUpdate, "")
+			}
 
 			send(h, host, request{Type: newGame})
 			if got := expect(t, host, autoDraw, "").Seconds; got != 0 {
@@ -176,7 +208,7 @@ func TestNewGameInTheSameRoom(t *testing.T) {
 			for _, c := range []*client{host, player} {
 				got := expect(t, c, gameUpdate, "").State
 				if got.LastBall != nil || slices.Contains(got.Drum, true) || !got.IsGameActive ||
-					got.DrumSize != 12 || got.Theme != "summer" {
+					got.IsFinished || got.DrumSize != 12 || got.Theme != "summer" {
 					t.Errorf("after %d balls, the new game is %+v", balls, got)
 				}
 			}
@@ -201,7 +233,7 @@ func TestOnlyTheHostControlsTheRoom(t *testing.T) {
 	stranger := connect(t, h, "stranger")
 
 	for _, c := range []*client{player, stranger} {
-		for _, kind := range []string{drawBall, setAuto, newGame, closeRoom} {
+		for _, kind := range []string{drawBall, setAuto, finishGame, newGame, closeRoom} {
 			send(h, c, request{Type: kind})
 			expect(t, c, errorReply, errNotHost)
 		}
